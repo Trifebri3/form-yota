@@ -14,7 +14,8 @@ class VolunteerDisasterResilienceFormSeeder extends Seeder
 {
     public function run(): void
     {
-        $owner = FormUser::updateOrCreate(
+        // Gunakan firstOrCreate agar core_user_id asli hasil login SSO trifebriansah321@gmail.com tidak tertimpa UUID acak
+        $owner = FormUser::firstOrCreate(
             ['email' => 'trifebriansah321@gmail.com'],
             [
                 'core_user_id' => (string) Str::uuid(),
@@ -156,17 +157,17 @@ class VolunteerDisasterResilienceFormSeeder extends Seeder
             [
                 'key' => 'foto_diri_terbaru',
                 'type' => 'file',
-                'label' => '11. Foto Diri Terbaru',
-                'description' => 'Gunakan foto yang jelas dan memperlihatkan wajah Anda.',
-                'accept' => '.jpg,.jpeg,.png',
+                'label' => '11. Unggah Foto Diri Terbaru',
+                'description' => 'Unggah foto diri terbaru Anda yang jelas dan memperlihatkan wajah (format JPG/PNG/WebP, maksimal 5 MB).',
+                'accept' => 'image/*,.jpg,.jpeg,.png,.webp',
                 'required' => true,
             ],
             [
                 'key' => 'foto_scan_identitas',
                 'type' => 'file',
-                'label' => '12. Identitas Diri',
-                'description' => 'Dapat berupa KTP, SIM, atau KTM.',
-                'accept' => '.pdf,.jpg,.jpeg,.png',
+                'label' => '12. Unggah Foto / Scan Identitas Diri (KTP, SIM, atau KTM)',
+                'description' => 'Unggah foto atau hasil pindai KTP, SIM, atau KTM yang masih berlaku (format PDF/JPG/PNG, maksimal 5 MB).',
+                'accept' => '.pdf,.jpg,.jpeg,.png,.webp',
                 'required' => true,
             ],
 
