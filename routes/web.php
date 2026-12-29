@@ -11,9 +11,10 @@ Route::post('/auth/backchannel-logout', [FormSsoController::class, 'backchannelL
 Route::post('/auth/logout', [FormSsoController::class, 'logout'])->name('form.logout');
 Route::post('/auth/demo-login', [FormSsoController::class, 'demoLogin'])->name('form.demo-login');
 
-// Public Form, Multi-Stage Continuation & Package-Style Tracking (UU PDP Self-Service)
+// Public Form, Multi-Stage Continuation, Silent/Explicit Drafts & Package-Style Tracking
 Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('form.public.show');
 Route::post('/f/{slug}', [PublicFormController::class, 'submit'])->name('form.public.submit');
+Route::post('/f/{slug}/draft', [PublicFormController::class, 'saveDraft'])->name('form.public.draft');
 Route::get('/s/{submissionCode}/{token}', [PublicFormController::class, 'showContinuation'])->name('form.continuation.show');
 Route::post('/s/{submissionCode}/{token}', [PublicFormController::class, 'submitContinuation'])->name('form.continuation.submit');
 Route::match(['get', 'post'], '/track', [PublicFormController::class, 'trackLookup'])->name('form.track.lookup');
@@ -31,5 +32,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/studio/{form}/stages', [FormStudioController::class, 'addStage'])->name('form.stages.store');
     Route::post('/studio/{form}/short-link', [FormStudioController::class, 'generateShortLink'])->name('form.shortlink');
     Route::get('/studio/{form}/export', [FormStudioController::class, 'exportCsv'])->name('form.export');
+    Route::get('/studio/{form}/export-excel', [FormStudioController::class, 'exportExcel'])->name('form.export.excel');
+    Route::get('/submissions/{submission}/pdf-bundle', [FormStudioController::class, 'downloadPdfBundle'])->name('form.submissions.pdf');
     Route::post('/submissions/{submission}/review', [FormStudioController::class, 'reviewSubmission'])->name('form.submissions.review');
 });

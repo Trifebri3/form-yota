@@ -10,6 +10,8 @@ use App\Models\Submission;
 use App\Models\SubmissionReview;
 use App\Models\Workflow;
 use App\Models\WorkflowStage;
+use App\Services\ExcelExportService;
+use App\Services\SubmissionPdfBundleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -137,6 +140,7 @@ class FormStudioController extends Controller
             'submissions.currentStage',
             'submissions.responses.stage',
             'submissions.reviews',
+            'drafts',
         ]);
 
         return Inertia::render('FormStudio', [
@@ -401,5 +405,29 @@ class FormStudioController extends Controller
             }
             fclose($out);
         }, "submissions-{$form->slug}.csv", ['Content-Type' => 'text/csv']);
+    }
+
+    public function exportExcel(Request $request, Form $form, ExcelExportService $excel): BinaryFileResponse
+    {
+        abort_unless($request->user() !== null, 401);
+
+        $path = $excel->buildFormWorkbook($form);
+
+        return response()->download($path, "submissions-{$form->slug}.xlsx", [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
+    public function downloadPdfBundle(Request $request, Submission $submission, SubmissionPdfBundleService $pdfService): BinaryFileResponse
+    {
+        abort_unless($request->user() !== null, 401);
+
+        $bundlePath = $pdfService->generateBundle($submission);
+
+        return response()->download(
+            $bundlePath,
+            "{$submission->submission_code}-lengkap.pdf",
+            ['Content-Type' => 'application/pdf']
+        );
     }
 }

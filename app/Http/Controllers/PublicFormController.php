@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Mail\FormSubmissionNotificationMail;
 use App\Models\Form;
+use App\Models\FormDraft;
 use App\Models\Submission;
 use App\Models\SubmissionResponse;
+use App\Services\SubmissionPdfBundleService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -16,12 +19,29 @@ use Throwable;
 
 class PublicFormController extends Controller
 {
-    public function show(string $slug): Response
+    public function show(Request $request, string $slug): Response
     {
         $form = Form::where('slug', $slug)
             ->with(['latestVersion', 'workflow.stages'])
             ->withCount('submissions')
             ->firstOrFail();
+
+        $initialDraft = null;
+        $draftToken = trim((string) $request->query('draft', ''));
+        if ($draftToken !== '') {
+            $foundDraft = FormDraft::where('form_id', $form->id)
+                ->where('draft_token', $draftToken)
+                ->first();
+            if ($foundDraft) {
+                $initialDraft = [
+                    'draft_token' => $foundDraft->draft_token,
+                    'submitter_name' => $foundDraft->submitter_name ?? '',
+                    'submitter_email' => $foundDraft->submitter_email ?? '',
+                    'answers' => $foundDraft->answers_json ?? [],
+                    'current_segment' => (int) $foundDraft->current_segment,
+                ];
+            }
+        }
 
         return Inertia::render('PublicForm', [
             'mode' => 'initial',
@@ -31,6 +51,59 @@ class PublicFormController extends Controller
             'submission' => null,
             'availability' => $form->availabilityStatus(),
             'trackLookupUrl' => route('form.track.lookup'),
+            'initialDraft' => $initialDraft,
+        ]);
+    }
+
+    /**
+     * Simpan Draft (baik silent auto-draft tanpa diketahui user maupun tombol Simpan Draft eksplisit)
+     */
+    public function saveDraft(Request $request, string $slug): JsonResponse
+    {
+        $form = Form::where('slug', $slug)->firstOrFail();
+
+        $validated = $request->validate([
+            'draft_token' => ['nullable', 'string', 'max:64'],
+            'submitter_name' => ['nullable', 'string', 'max:150'],
+            'submitter_email' => ['nullable', 'string', 'max:190'],
+            'answers' => ['nullable', 'array'],
+            'current_segment' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'progress_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'is_silent' => ['nullable', 'boolean'],
+        ]);
+
+        $token = ! empty($validated['draft_token']) ? $validated['draft_token'] : Str::random(32);
+
+        $existing = FormDraft::where('draft_token', $token)->first();
+        $isSilent = array_key_exists('is_silent', $validated)
+            ? (bool) $validated['is_silent']
+            : ($existing?->is_silent ?? true);
+
+        // Jika user pernah klik Simpan Draft eksplisit, jangan ditimpa balik jadi silent
+        if ($existing && ! $existing->is_silent && $isSilent) {
+            $isSilent = false;
+        }
+
+        $draft = FormDraft::updateOrCreate(
+            ['draft_token' => $token],
+            [
+                'form_id' => $form->id,
+                'submitter_name' => $validated['submitter_name'] ?? $existing?->submitter_name,
+                'submitter_email' => ! empty($validated['submitter_email']) ? strtolower(trim($validated['submitter_email'])) : $existing?->submitter_email,
+                'answers_json' => $validated['answers'] ?? ($existing?->answers_json ?? []),
+                'current_segment' => (int) ($validated['current_segment'] ?? 0),
+                'progress_percent' => (int) ($validated['progress_percent'] ?? 0),
+                'is_silent' => $isSilent,
+                'ip_address' => $request->ip(),
+                'last_saved_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'ok' => true,
+            'draft_token' => $draft->draft_token,
+            'resume_url' => route('form.public.show', ['slug' => $form->slug]).'?draft='.$draft->draft_token,
+            'saved_at' => now()->format('H:i:s').' WIB',
         ]);
     }
 
@@ -99,6 +172,17 @@ class PublicFormController extends Controller
             'answers_json' => $processedAnswers,
             'submitted_at' => now(),
         ]);
+
+        // Bersihkan draft jika berasal dari draft sebelumnya
+        if ($request->filled('draft_token')) {
+            FormDraft::where('draft_token', (string) $request->input('draft_token'))->delete();
+        }
+
+        // Otomatis gabungkan & kompres jawaban + semua berkas lampiran menjadi 1 file PDF lengkap
+        try {
+            app(SubmissionPdfBundleService::class)->generateBundle($submission);
+        } catch (Throwable) {
+        }
 
         $trackingUrl = route('form.track.show', [
             'submissionCode' => $submission->submission_code,

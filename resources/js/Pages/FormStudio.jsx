@@ -133,8 +133,11 @@ export default function FormStudio({ form, publicUrl }) {
                         >
                             <Link2 className="w-3.5 h-3.5 text-[#144D29]" /> Buat Short Link (P)
                         </button>
+                        <a href={`/studio/${form.id}/export-excel`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#144D29] hover:bg-emerald-100">
+                            <Download className="w-3.5 h-3.5" /> Ekspor Excel (.xlsx)
+                        </a>
                         <a href={`/studio/${form.id}/export`} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800">
-                            <Download className="w-3.5 h-3.5" /> Ekspor CSV
+                            <Download className="w-3.5 h-3.5" /> CSV
                         </a>
                         <a href={publicUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#144D29] text-white text-xs font-bold">
                             Buka Form Publik <ExternalLink className="w-3.5 h-3.5" />
@@ -142,13 +145,14 @@ export default function FormStudio({ form, publicUrl }) {
                     </div>
                 </div>
 
-                {/* 4 Studio Tabs */}
+                {/* 5 Studio Tabs */}
                 <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
                     {[
-                        ['builder', `1. Edit Field & Logic (${fields.length})`],
+                        ['builder', `1. Edit Field & Segmen (${fields.length})`],
                         ['settings', '2. Edit Form, Tampilan & Batasan'],
                         ['workflow', `3. Multi-Step Workflow (${form.workflow?.stages?.length ?? 0} tahap)`],
-                        ['submissions', `4. Submission & Tracking (${form.submissions?.length ?? 0})`],
+                        ['submissions', `4. Submission & PDF (${form.submissions?.length ?? 0})`],
+                        ['drafts', `5. Draft Peserta (${form.drafts?.length ?? 0})`],
                     ].map(([id, label]) => (
                         <button
                             key={id}
@@ -485,11 +489,14 @@ export default function FormStudio({ form, publicUrl }) {
                                                 Tahap Aktif: <strong>{sub.current_stage?.name ?? 'Selesai'}</strong> · Status: <strong className="uppercase">{sub.status}</strong>
                                             </p>
                                             <div className="flex flex-wrap gap-3 mt-1.5 text-xs font-mono">
-                                                <a href={`/track/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-[#144D29] underline font-bold">
+                                                <a href={`/submissions/${sub.id}/pdf-bundle`} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-[#144D29] text-[#BEF264] font-sans font-bold hover:bg-[#0D381E]">
+                                                    📄 Unduh 1 PDF Lengkap (Tergabung)
+                                                </a>
+                                                <a href={`/track/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-[#144D29] underline font-bold self-center">
                                                     📦 Link Tracking Paket ↗
                                                 </a>
                                                 {sub.status === 'stage_unlocked' && (
-                                                    <a href={`/s/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-indigo-700 underline">
+                                                    <a href={`/s/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-indigo-700 underline self-center">
                                                         Link Form Lanjutan ↗
                                                     </a>
                                                 )}
@@ -511,6 +518,49 @@ export default function FormStudio({ form, publicUrl }) {
                                                 <span className="text-slate-700">{JSON.stringify(r.answers_json)}</span>
                                             </div>
                                         ))}
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                )}
+
+                {/* TAB 5: MONITOR DRAFT PESERTA (SILENT AUTO-DRAFT & USER SAVED DRAFT) */}
+                {tab === 'drafts' && (
+                    <div className="space-y-3">
+                        {(form.drafts ?? []).length === 0 ? (
+                            <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-sm text-slate-500">
+                                Belum ada draft peserta yang tersimpan (baik auto-draft maupun draft simpanan user).
+                            </div>
+                        ) : (
+                            form.drafts.map((d) => (
+                                <div key={d.id} className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                                                d.is_silent
+                                                    ? 'bg-slate-100 text-slate-700'
+                                                    : 'bg-amber-100 text-amber-900'
+                                            }`}>
+                                                {d.is_silent ? 'Auto-Draft (Diam-diam)' : 'Draft Disimpan User'}
+                                            </span>
+                                            <span className="font-bold text-sm text-slate-900">{d.submitter_name || '(Belum isi nama)'}</span>
+                                            <span className="text-xs text-slate-500">{d.submitter_email || '(Belum isi email)'}</span>
+                                        </div>
+                                        <div className="flex items-center gap-3 text-xs">
+                                            <span className="font-bold text-[#144D29]">Progres {d.progress_percent}%</span>
+                                            <a
+                                                href={`/f/${form.slug}?draft=${d.draft_token}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="text-indigo-700 underline font-semibold"
+                                            >
+                                                Link Lanjut Draft ↗
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl bg-[#F4F6F3] p-3 text-xs text-slate-700 break-words">
+                                        {JSON.stringify(d.answers_json ?? {})}
                                     </div>
                                 </div>
                             ))
