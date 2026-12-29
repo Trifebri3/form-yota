@@ -23,7 +23,7 @@ export default function Dashboard({ forms = [], templates = [], stats = {} }) {
                     <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-bold">SIYOTA INTERNAL · FORM &amp; WORKFLOW ENGINE</span>
                     <h1 className="text-3xl font-extrabold">Modular Form Builder, Conditional Logic &amp; Multi-Step Approval</h1>
                     <p className="text-sm text-emerald-100/90 leading-relaxed">
-                        Bukan sekadar Google Forms — bangun alur seleksi bertahap dengan satu <strong>Submission ID</strong> terpadu, versioning formulir, review multi-tahap, ekspor CSV, dan integrasi short link <strong>p.siyota.org</strong>.
+                        Bukan sekadar Google Forms — bangun alur seleksi bertahap dengan satu <strong>Submission ID</strong> terpadu, versioning formulir, review multi-tahap, ekspor CSV, dan integrasi short link <strong>p.siyota.or.id</strong>.
                     </p>
                     <div className="flex flex-wrap gap-3">
                         <a href="/auth/login" className="px-6 py-3 rounded-xl bg-white text-[#0D381E] text-sm font-bold">Masuk dengan Google (YOTA ID) →</a>

@@ -67,7 +67,7 @@ class DatabaseSeeder extends Seeder
                 'owner_core_user_id' => $user->core_user_id,
                 'organization_scope' => 'Yayasan Yota Wujudkan Asa',
                 'project_scope' => 'SIYOTA Talent 2027',
-                'short_url' => 'https://p.siyota.org/magang',
+                'short_url' => 'https://p.siyota.or.id/magang',
                 'status' => 'published',
             ]
         );

@@ -5,7 +5,7 @@ import { ExternalLink, FormInput, LogIn, LogOut } from 'lucide-react';
 export default function FormLayout({ children }) {
     const { props } = usePage();
     const user = props.auth?.user ?? null;
-    const accessUrl = props.accessUrl ?? 'https://access.siyota.org';
+    const accessUrl = props.accessUrl ?? 'https://access.siyota.or.id';
 
     if (!user) {
         return (

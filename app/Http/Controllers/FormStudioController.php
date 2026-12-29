@@ -26,7 +26,7 @@ class FormStudioController extends Controller
         if (! $user) {
             // Semua tim internal cukup 1x login lewat SIYOTA Access
             if (! app()->environment('testing')) {
-                return redirect()->away(rtrim((string) config('yota.access_url', 'https://access.siyota.org'), '/').'/?next=form');
+                return redirect()->away(rtrim((string) config('yota.access_url', 'https://access.siyota.or.id'), '/').'/?next=form');
             }
 
             return Inertia::render('Dashboard', [
@@ -277,7 +277,7 @@ class FormStudioController extends Controller
             // Fallback gracefully when P service is not reachable locally
         }
 
-        $fallback = 'https://p.siyota.org/'.$form->slug;
+        $fallback = 'https://p.siyota.or.id/'.$form->slug;
         $form->update(['short_url' => $fallback]);
 
         return back()->with('flash_success', "Short link terdaftar: {$fallback}");
