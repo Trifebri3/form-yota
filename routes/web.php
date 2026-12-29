@@ -11,11 +11,14 @@ Route::post('/auth/backchannel-logout', [FormSsoController::class, 'backchannelL
 Route::post('/auth/logout', [FormSsoController::class, 'logout'])->name('form.logout');
 Route::post('/auth/demo-login', [FormSsoController::class, 'demoLogin'])->name('form.demo-login');
 
-// Public Form & Multi-Stage Continuation (Tanpa isi ulang identitas)
+// Public Form, Multi-Stage Continuation & Package-Style Tracking (UU PDP Self-Service)
 Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('form.public.show');
 Route::post('/f/{slug}', [PublicFormController::class, 'submit'])->name('form.public.submit');
 Route::get('/s/{submissionCode}/{token}', [PublicFormController::class, 'showContinuation'])->name('form.continuation.show');
 Route::post('/s/{submissionCode}/{token}', [PublicFormController::class, 'submitContinuation'])->name('form.continuation.submit');
+Route::match(['get', 'post'], '/track', [PublicFormController::class, 'trackLookup'])->name('form.track.lookup');
+Route::get('/track/{submissionCode}/{token}', [PublicFormController::class, 'track'])->name('form.track.show');
+Route::delete('/track/{submissionCode}/{token}', [PublicFormController::class, 'destroySelf'])->name('form.track.destroy');
 
 // Internal Form Studio & Workflow Management
 Route::get('/', [FormStudioController::class, 'dashboard'])->name('form.dashboard');
@@ -23,6 +26,7 @@ Route::get('/', [FormStudioController::class, 'dashboard'])->name('form.dashboar
 Route::middleware('auth')->group(function (): void {
     Route::post('/forms', [FormStudioController::class, 'createFromTemplate'])->name('form.store');
     Route::get('/studio/{form}', [FormStudioController::class, 'studio'])->name('form.studio');
+    Route::patch('/studio/{form}/settings', [FormStudioController::class, 'updateSettings'])->name('form.settings.update');
     Route::post('/studio/{form}/versions', [FormStudioController::class, 'publishVersion'])->name('form.versions.store');
     Route::post('/studio/{form}/stages', [FormStudioController::class, 'addStage'])->name('form.stages.store');
     Route::post('/studio/{form}/short-link', [FormStudioController::class, 'generateShortLink'])->name('form.shortlink');

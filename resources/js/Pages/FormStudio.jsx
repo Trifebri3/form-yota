@@ -1,47 +1,112 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import FormLayout from '../Layouts/FormLayout';
-import { CheckCircle2, Download, ExternalLink, Link2, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Link2, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 
 const fieldTypes = [
-    { value: 'short_text', label: 'Short Text' },
-    { value: 'long_text', label: 'Long Text' },
-    { value: 'number', label: 'Number' },
-    { value: 'dropdown', label: 'Dropdown' },
-    { value: 'radio', label: 'Radio' },
-    { value: 'checkbox', label: 'Checkbox' },
-    { value: 'date', label: 'Date' },
+    { value: 'short_text', label: 'Short Text (Teks Singkat)' },
+    { value: 'long_text', label: 'Long Text (Paragraf)' },
+    { value: 'dropdown', label: 'Dropdown (Pilihan)' },
+    { value: 'radio', label: 'Radio (Pilihan Tunggal)' },
+    { value: 'file', label: 'File Upload (PDF / Foto / Dokumen)' },
+    { value: 'date', label: 'Date (Tanggal)' },
+    { value: 'number', label: 'Number (Angka)' },
     { value: 'email', label: 'Email' },
-    { value: 'phone', label: 'Phone' },
-    { value: 'rating', label: 'Rating (1-5)' },
-    { value: 'gps', label: 'GPS / Lokasi' },
-    { value: 'agreement', label: 'Persetujuan / Consent' },
+    { value: 'phone', label: 'Phone / WhatsApp' },
+    { value: 'agreement', label: 'Checkbox Pernyataan / Consent' },
+    { value: 'section', label: 'Section Header (Judul Bagian)' },
 ];
 
+const emptyDraft = {
+    label: '',
+    type: 'short_text',
+    required: true,
+    placeholder: '',
+    description: '',
+    help_label: '',
+    help_url: '',
+    optionsText: '',
+    showIfField: '',
+    showIfEquals: '',
+};
+
 export default function FormStudio({ form, publicUrl }) {
+    const settings = form.settings_json ?? {};
     const [tab, setTab] = useState('builder');
     const [fields, setFields] = useState(form.latest_version?.fields_json ?? []);
-    const [newField, setNewField] = useState({ label: '', type: 'short_text', required: true, optionsText: '', showIfField: '', showIfEquals: '' });
+    const [draft, setDraft] = useState(emptyDraft);
+    const [editingIndex, setEditingIndex] = useState(null);
 
     const stageForm = useForm({ name: '', description: '', extra_question: '' });
 
-    const addField = () => {
-        if (!newField.label.trim()) return;
-        const key = newField.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '_' + (fields.length + 1);
+    const settingsForm = useForm({
+        title: form.title ?? '',
+        description: form.description ?? '',
+        status: form.status ?? 'published',
+        organization_scope: form.organization_scope ?? 'Yayasan Yota Wujudkan Asa',
+        project_scope: form.project_scope ?? '',
+        max_submissions: settings.max_submissions ?? '',
+        closes_at: settings.closes_at ? String(settings.closes_at).slice(0, 16) : '',
+        limit_one_per_email: Boolean(settings.limit_one_per_email ?? false),
+        show_sidebar_info: settings.show_sidebar_info !== false,
+        send_email_copy: settings.send_email_copy !== false,
+        contact_info: settings.contact_info ?? '',
+    });
+
+    const saveFieldToDraft = () => {
+        if (!draft.label.trim()) return;
+        const existingKey = editingIndex !== null ? fields[editingIndex]?.key : null;
+        const key = existingKey || (
+            draft.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '_' + (fields.length + 1)
+        );
+
         const item = {
             key,
-            type: newField.type,
-            label: newField.label.trim(),
-            required: newField.required,
-            ...(newField.optionsText.trim() ? { options: newField.optionsText.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
-            ...(newField.showIfField && newField.showIfEquals ? { show_if: { field: newField.showIfField, equals: newField.showIfEquals } } : {}),
+            type: draft.type,
+            label: draft.label.trim(),
+            required: draft.type === 'section' ? false : draft.required,
+            ...(draft.placeholder.trim() ? { placeholder: draft.placeholder.trim() } : {}),
+            ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
+            ...(draft.help_url.trim() ? { help_url: draft.help_url.trim(), help_label: draft.help_label.trim() || draft.help_url.trim() } : {}),
+            ...(draft.optionsText.trim() ? { options: draft.optionsText.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
+            ...(draft.showIfField && draft.showIfEquals ? { show_if: { field: draft.showIfField, equals: draft.showIfEquals } } : {}),
         };
-        setFields([...fields, item]);
-        setNewField({ label: '', type: 'short_text', required: true, optionsText: '', showIfField: '', showIfEquals: '' });
+
+        if (editingIndex !== null) {
+            const next = [...fields];
+            next[editingIndex] = { ...fields[editingIndex], ...item };
+            setFields(next);
+            setEditingIndex(null);
+        } else {
+            setFields([...fields, item]);
+        }
+        setDraft(emptyDraft);
+    };
+
+    const startEditField = (idx) => {
+        const f = fields[idx];
+        setEditingIndex(idx);
+        setDraft({
+            label: f.label ?? '',
+            type: f.type ?? 'short_text',
+            required: f.required !== false,
+            placeholder: f.placeholder ?? '',
+            description: f.description ?? '',
+            help_label: f.help_label ?? '',
+            help_url: f.help_url ?? '',
+            optionsText: (f.options ?? []).join(', '),
+            showIfField: f.show_if?.field ?? '',
+            showIfEquals: f.show_if?.equals ?? '',
+        });
     };
 
     const publishVersion = () => {
         router.post(`/studio/${form.id}/versions`, { fields }, { preserveScroll: true });
+    };
+
+    const saveSettings = (e) => {
+        e.preventDefault();
+        settingsForm.patch(`/studio/${form.id}/settings`, { preserveScroll: true });
     };
 
     const review = (submissionId, decision) => {
@@ -58,7 +123,7 @@ export default function FormStudio({ form, publicUrl }) {
                         <Link href="/" className="text-xs font-bold text-[#144D29] hover:underline">← Kembali ke Daftar Formulir</Link>
                         <h1 className="text-2xl font-bold text-slate-900 mt-1">{form.title}</h1>
                         <p className="text-xs text-slate-500 font-mono">
-                            {form.code} · Versi v{form.latest_version?.version_number ?? 1} · {form.short_url ? `Short Link: ${form.short_url}` : publicUrl}
+                            {form.code} · Versi v{form.latest_version?.version_number ?? 1} · Status: {form.status} · {form.short_url ? `Short Link: ${form.short_url}` : publicUrl}
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -77,12 +142,13 @@ export default function FormStudio({ form, publicUrl }) {
                     </div>
                 </div>
 
-                {/* 3 Studio Tabs */}
-                <div className="flex gap-2 border-b border-slate-200 pb-2">
+                {/* 4 Studio Tabs */}
+                <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
                     {[
-                        ['builder', `1. Form Builder & Logic (${fields.length} field)`],
-                        ['workflow', `2. Multi-Step Workflow (${form.workflow?.stages?.length ?? 0} tahap)`],
-                        ['submissions', `3. Submission Manager (${form.submissions?.length ?? 0})`],
+                        ['builder', `1. Edit Field & Logic (${fields.length})`],
+                        ['settings', '2. Edit Form, Tampilan & Batasan'],
+                        ['workflow', `3. Multi-Step Workflow (${form.workflow?.stages?.length ?? 0} tahap)`],
+                        ['submissions', `4. Submission & Tracking (${form.submissions?.length ?? 0})`],
                     ].map(([id, label]) => (
                         <button
                             key={id}
@@ -96,75 +162,251 @@ export default function FormStudio({ form, publicUrl }) {
                     ))}
                 </div>
 
-                {/* TAB 1: BUILDER + CONDITIONAL LOGIC + VERSIONING */}
+                {/* TAB 1: BUILDER + INLINE EDIT + PLACEHOLDER/CONTOH + VERSIONING */}
                 {tab === 'builder' && (
                     <div className="grid lg:grid-cols-12 gap-5">
                         <div className="lg:col-span-7 space-y-3">
                             {fields.map((f, idx) => (
-                                <div key={f.key} className="rounded-2xl bg-white border border-slate-200 p-4 flex items-start justify-between gap-3">
-                                    <div>
+                                <div key={`${f.key}-${idx}`} className={`rounded-2xl bg-white border p-4 flex items-start justify-between gap-3 ${editingIndex === idx ? 'border-[#144D29] ring-2 ring-[#144D29]/15' : 'border-slate-200'}`}>
+                                    <div className="min-w-0">
                                         <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-[#144D29] mr-2">{f.type}</span>
                                         <span className="font-bold text-sm text-slate-900">{f.label}</span>
                                         {f.required && <span className="text-rose-600 ml-1">*</span>}
+                                        {f.placeholder && <p className="text-xs text-slate-400 mt-1">Contoh isian: "{f.placeholder}"</p>}
+                                        {f.description && <p className="text-xs text-slate-500 mt-0.5">{f.description}</p>}
+                                        {f.help_url && <p className="text-xs text-emerald-700 mt-0.5">Tautan template: {f.help_url}</p>}
                                         {f.options?.length > 0 && <p className="text-xs text-slate-500 mt-1">Opsi: {f.options.join(', ')}</p>}
                                         {f.show_if && <p className="text-xs text-indigo-700 mt-1 font-medium">Conditional Logic: tampil jika <code>{f.show_if.field}</code> = "{f.show_if.equals}"</p>}
                                     </div>
-                                    <button onClick={() => setFields(fields.filter((_, i) => i !== idx))} className="text-rose-500 p-1 hover:bg-rose-50 rounded">
-                                        <Trash2 className="w-4 h-4" />
-                                    </button>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <button type="button" onClick={() => startEditField(idx)} title="Edit field" className="text-[#144D29] p-1.5 hover:bg-emerald-50 rounded-lg">
+                                            <Pencil className="w-4 h-4" />
+                                        </button>
+                                        <button type="button" onClick={() => setFields(fields.filter((_, i) => i !== idx))} title="Hapus field" className="text-rose-500 p-1.5 hover:bg-rose-50 rounded-lg">
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                             <button onClick={publishVersion} className="w-full py-3 rounded-xl bg-[#144D29] text-white text-sm font-bold hover:bg-[#0D381E]">
-                                Publikasikan Versi Baru (v{(form.latest_version?.version_number ?? 1) + 1})
+                                Simpan &amp; Publikasikan Versi Baru (v{(form.latest_version?.version_number ?? 1) + 1})
                             </button>
                         </div>
 
-                        <div className="lg:col-span-5 rounded-2xl bg-white border border-slate-200 p-5 space-y-3 self-start">
-                            <h3 className="font-bold text-sm text-slate-900">Tambah Komponen Field &amp; Logic</h3>
+                        <div className="lg:col-span-5 rounded-2xl bg-white border border-slate-200 p-5 space-y-3 self-start sticky top-6">
+                            <div className="flex items-center justify-between">
+                                <h3 className="font-bold text-sm text-slate-900">
+                                    {editingIndex !== null ? `Edit Field #${editingIndex + 1}` : 'Tambah Komponen Field'}
+                                </h3>
+                                {editingIndex !== null && (
+                                    <button type="button" onClick={() => { setEditingIndex(null); setDraft(emptyDraft); }} className="text-xs text-slate-500 hover:underline">
+                                        Batal Edit
+                                    </button>
+                                )}
+                            </div>
                             <input
-                                value={newField.label}
-                                onChange={(e) => setNewField({ ...newField, label: e.target.value })}
+                                value={draft.label}
+                                onChange={(e) => setDraft({ ...draft, label: e.target.value })}
                                 placeholder="Label pertanyaan..."
                                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                             />
                             <select
-                                value={newField.type}
-                                onChange={(e) => setNewField({ ...newField, type: e.target.value })}
+                                value={draft.type}
+                                onChange={(e) => setDraft({ ...draft, type: e.target.value })}
                                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
                             >
                                 {fieldTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                             </select>
-                            {['dropdown', 'radio', 'checkbox'].includes(newField.type) && (
+
+                            {draft.type !== 'section' && (
+                                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={draft.required}
+                                        onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
+                                        className="accent-[#144D29]"
+                                    />
+                                    <span>Wajib diisi (*)</span>
+                                </label>
+                            )}
+
+                            <input
+                                value={draft.placeholder}
+                                onChange={(e) => setDraft({ ...draft, placeholder: e.target.value })}
+                                placeholder="Contoh isian / Placeholder (opsional, misal: 08123456789)"
+                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                            />
+
+                            <textarea
+                                rows={2}
+                                value={draft.description}
+                                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                                placeholder="Keterangan / panduan singkat di bawah label (opsional)"
+                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                            />
+
+                            <div className="grid grid-cols-2 gap-2">
                                 <input
-                                    value={newField.optionsText}
-                                    onChange={(e) => setNewField({ ...newField, optionsText: e.target.value })}
-                                    placeholder="Opsi dipisah koma (misal: Volunteer, Internship, Partner)"
+                                    value={draft.help_label}
+                                    onChange={(e) => setDraft({ ...draft, help_label: e.target.value })}
+                                    placeholder="Teks tombol link (opsional)"
+                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                />
+                                <input
+                                    value={draft.help_url}
+                                    onChange={(e) => setDraft({ ...draft, help_url: e.target.value })}
+                                    placeholder="URL template https://..."
+                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                />
+                            </div>
+
+                            {['dropdown', 'radio', 'checkbox'].includes(draft.type) && (
+                                <input
+                                    value={draft.optionsText}
+                                    onChange={(e) => setDraft({ ...draft, optionsText: e.target.value })}
+                                    placeholder="Opsi dipisah koma (misal: Setiap hari, Akhir pekan saja)"
                                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                                 />
                             )}
+
                             <div className="p-3 rounded-xl bg-[#F4F6F3] space-y-2">
                                 <p className="text-[11px] font-bold text-slate-600">Conditional Logic (Opsional)</p>
                                 <input
-                                    value={newField.showIfField}
-                                    onChange={(e) => setNewField({ ...newField, showIfField: e.target.value })}
+                                    value={draft.showIfField}
+                                    onChange={(e) => setDraft({ ...draft, showIfField: e.target.value })}
                                     placeholder="Key field pemicu (misal: jalur_pendaftaran)"
                                     className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                                 />
                                 <input
-                                    value={newField.showIfEquals}
-                                    onChange={(e) => setNewField({ ...newField, showIfEquals: e.target.value })}
+                                    value={draft.showIfEquals}
+                                    onChange={(e) => setDraft({ ...draft, showIfEquals: e.target.value })}
                                     placeholder="Nilai pemicu (misal: Volunteer)"
                                     className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                                 />
                             </div>
-                            <button type="button" onClick={addField} className="w-full py-2.5 rounded-xl bg-[#E8F3EB] text-[#144D29] text-xs font-bold inline-flex items-center justify-center gap-1">
-                                <Plus className="w-4 h-4" /> Tambah Field ke Draft
+
+                            <button type="button" onClick={saveFieldToDraft} className="w-full py-2.5 rounded-xl bg-[#E8F3EB] hover:bg-[#d8ecde] text-[#144D29] text-xs font-bold inline-flex items-center justify-center gap-1">
+                                <Plus className="w-4 h-4" /> {editingIndex !== null ? 'Terapkan Perubahan Field' : 'Tambah Field ke Draft'}
                             </button>
                         </div>
                     </div>
                 )}
 
-                {/* TAB 2: MULTI-STEP WORKFLOW */}
+                {/* TAB 2: EDIT FORM METADATA, TAMPILAN 2 SISI OPSIONAL & BATASAN PENGISIAN */}
+                {tab === 'settings' && (
+                    <form onSubmit={saveSettings} className="max-w-3xl rounded-2xl bg-white border border-slate-200 p-6 space-y-5">
+                        <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                            <Settings2 className="w-4 h-4 text-[#144D29]" />
+                            <h2 className="font-bold text-base text-slate-900">Pengaturan Form, Tampilan &amp; Batasan Pengisian</h2>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
+                            <div className="sm:col-span-2">
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Judul Formulir *</label>
+                                <input
+                                    value={settingsForm.data.title}
+                                    onChange={(e) => settingsForm.setData('title', e.target.value)}
+                                    required
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold"
+                                />
+                            </div>
+                            <div className="sm:col-span-2">
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Deskripsi &amp; Informasi Formulir</label>
+                                <textarea
+                                    rows={3}
+                                    value={settingsForm.data.description}
+                                    onChange={(e) => settingsForm.setData('description', e.target.value)}
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Status Formulir</label>
+                                <select
+                                    value={settingsForm.data.status}
+                                    onChange={(e) => settingsForm.setData('status', e.target.value)}
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white"
+                                >
+                                    <option value="published">Published (Menerima Jawaban)</option>
+                                    <option value="closed">Closed (Ditutup)</option>
+                                    <option value="draft">Draft</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Nama Penyelenggara</label>
+                                <input
+                                    value={settingsForm.data.organization_scope}
+                                    onChange={(e) => settingsForm.setData('organization_scope', e.target.value)}
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Batas Maksimal Pengisian (Kuota)</label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    placeholder="Kosongkan jika tanpa batas"
+                                    value={settingsForm.data.max_submissions}
+                                    onChange={(e) => settingsForm.setData('max_submissions', e.target.value)}
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Batas Waktu Pengisian (Opsional)</label>
+                                <input
+                                    type="datetime-local"
+                                    value={settingsForm.data.closes_at}
+                                    onChange={(e) => settingsForm.setData('closes_at', e.target.value)}
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                />
+                            </div>
+                            <div className="sm:col-span-2">
+                                <label className="block text-xs font-bold text-slate-700 mb-1">Kontak / Informasi Panitia (Opsional)</label>
+                                <input
+                                    placeholder="Contoh: WhatsApp 085322068702"
+                                    value={settingsForm.data.contact_info}
+                                    onChange={(e) => settingsForm.setData('contact_info', e.target.value)}
+                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-2.5 pt-2 border-t border-slate-100 text-xs">
+                            <label className="flex items-center gap-2.5 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={settingsForm.data.show_sidebar_info}
+                                    onChange={(e) => settingsForm.setData('show_sidebar_info', e.target.checked)}
+                                    className="accent-[#144D29]"
+                                />
+                                <span><strong>Tampilkan Panel Informasi &amp; Deskripsi 2 Sisi</strong> (Laptop: kiri info, kanan form · HP: form di atas, info di bawah)</span>
+                            </label>
+                            <label className="flex items-center gap-2.5 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={settingsForm.data.limit_one_per_email}
+                                    onChange={(e) => settingsForm.setData('limit_one_per_email', e.target.checked)}
+                                    className="accent-[#144D29]"
+                                />
+                                <span><strong>Batasi 1x Pengisian per Email</strong> (mencegah pengiriman ganda dari email yang sama)</span>
+                            </label>
+                            <label className="flex items-center gap-2.5 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={settingsForm.data.send_email_copy}
+                                    onChange={(e) => settingsForm.setData('send_email_copy', e.target.checked)}
+                                    className="accent-[#144D29]"
+                                />
+                                <span><strong>Kirim Otomatis Salinan Jawaban &amp; Link Tracking Paket ke Email Pengisi</strong></span>
+                            </label>
+                        </div>
+
+                        <button type="submit" disabled={settingsForm.processing} className="px-6 py-2.5 rounded-xl bg-[#144D29] text-white text-sm font-bold hover:bg-[#0D381E]">
+                            {settingsForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Formulir'}
+                        </button>
+                    </form>
+                )}
+
+                {/* TAB 3: MULTI-STEP WORKFLOW */}
                 {tab === 'workflow' && (
                     <div className="grid lg:grid-cols-12 gap-5">
                         <div className="lg:col-span-7 space-y-3">
@@ -220,7 +462,7 @@ export default function FormStudio({ form, publicUrl }) {
                     </div>
                 )}
 
-                {/* TAB 3: SUBMISSION MANAGER + REVIEW & APPROVAL */}
+                {/* TAB 4: SUBMISSION MANAGER + REVIEW & AUTO-EMAIL TRACKING */}
                 {tab === 'submissions' && (
                     <div className="space-y-3">
                         {(form.submissions ?? []).length === 0 ? (
@@ -242,15 +484,20 @@ export default function FormStudio({ form, publicUrl }) {
                                             <p className="text-xs text-slate-600 mt-1">
                                                 Tahap Aktif: <strong>{sub.current_stage?.name ?? 'Selesai'}</strong> · Status: <strong className="uppercase">{sub.status}</strong>
                                             </p>
-                                            {sub.status === 'stage_unlocked' && (
-                                                <p className="text-xs text-indigo-700 mt-1 font-mono">
-                                                    Link Lanjutan Peserta: <a href={`/s/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="underline">/s/{sub.submission_code}/{sub.access_token}</a>
-                                                </p>
-                                            )}
+                                            <div className="flex flex-wrap gap-3 mt-1.5 text-xs font-mono">
+                                                <a href={`/track/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-[#144D29] underline font-bold">
+                                                    📦 Link Tracking Paket ↗
+                                                </a>
+                                                {sub.status === 'stage_unlocked' && (
+                                                    <a href={`/s/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-indigo-700 underline">
+                                                        Link Form Lanjutan ↗
+                                                    </a>
+                                                )}
+                                            </div>
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
                                             <button onClick={() => review(sub.id, 'approved')} className="px-3.5 py-1.5 rounded-xl bg-[#144D29] text-white text-xs font-bold inline-flex items-center gap-1">
-                                                <CheckCircle2 className="w-3.5 h-3.5" /> Lolos Tahap Ini
+                                                <CheckCircle2 className="w-3.5 h-3.5" /> Lolos &amp; Kirim Email
                                             </button>
                                             <button onClick={() => review(sub.id, 'rejected')} className="px-3.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
                                                 Tolak

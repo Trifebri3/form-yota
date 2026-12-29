@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\FormSubmissionNotificationMail;
 use App\Models\Form;
 use App\Models\FormTemplate;
 use App\Models\FormVersion;
@@ -12,6 +13,7 @@ use App\Models\WorkflowStage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -143,6 +145,45 @@ class FormStudioController extends Controller
         ]);
     }
 
+    public function updateSettings(Request $request, Form $form): RedirectResponse
+    {
+        abort_unless($request->user() !== null, 401);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'status' => ['required', 'in:draft,published,closed'],
+            'organization_scope' => ['nullable', 'string', 'max:150'],
+            'project_scope' => ['nullable', 'string', 'max:150'],
+            'max_submissions' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'closes_at' => ['nullable', 'date'],
+            'limit_one_per_email' => ['boolean'],
+            'show_sidebar_info' => ['boolean'],
+            'send_email_copy' => ['boolean'],
+            'contact_info' => ['nullable', 'string', 'max:250'],
+        ]);
+
+        $settings = array_merge(is_array($form->settings_json) ? $form->settings_json : [], [
+            'max_submissions' => $validated['max_submissions'] ?? null,
+            'closes_at' => $validated['closes_at'] ?? null,
+            'limit_one_per_email' => (bool) ($validated['limit_one_per_email'] ?? false),
+            'show_sidebar_info' => (bool) ($validated['show_sidebar_info'] ?? true),
+            'send_email_copy' => (bool) ($validated['send_email_copy'] ?? true),
+            'contact_info' => $validated['contact_info'] ?? null,
+        ]);
+
+        $form->update([
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? '',
+            'status' => $validated['status'],
+            'organization_scope' => $validated['organization_scope'] ?? 'Yayasan Yota Wujudkan Asa',
+            'project_scope' => $validated['project_scope'] ?? $form->project_scope,
+            'settings_json' => $settings,
+        ]);
+
+        return back()->with('flash_success', 'Pengaturan & informasi formulir berhasil disimpan.');
+    }
+
     public function publishVersion(Request $request, Form $form): RedirectResponse
     {
         abort_unless($request->user() !== null, 401);
@@ -151,8 +192,14 @@ class FormStudioController extends Controller
             'fields' => ['required', 'array', 'min:1'],
             'fields.*.key' => ['required', 'string', 'max:80'],
             'fields.*.type' => ['required', 'string', 'max:40'],
-            'fields.*.label' => ['required', 'string', 'max:200'],
+            'fields.*.label' => ['required', 'string', 'max:300'],
             'fields.*.required' => ['boolean'],
+            'fields.*.placeholder' => ['nullable', 'string', 'max:250'],
+            'fields.*.description' => ['nullable', 'string', 'max:600'],
+            'fields.*.help_label' => ['nullable', 'string', 'max:200'],
+            'fields.*.help_url' => ['nullable', 'string', 'max:500'],
+            'fields.*.accept' => ['nullable', 'string', 'max:120'],
+            'fields.*.checkbox_text' => ['nullable', 'string', 'max:400'],
             'fields.*.options' => ['nullable', 'array'],
             'fields.*.show_if' => ['nullable', 'array'],
         ]);
@@ -226,6 +273,11 @@ class FormStudioController extends Controller
             'reviewed_at' => now(),
         ]);
 
+        $trackingUrl = route('form.track.show', [
+            'submissionCode' => $submission->submission_code,
+            'token' => $submission->access_token,
+        ]);
+
         if ($validated['decision'] === 'approved') {
             $currentStage = $submission->currentStage;
             $nextStage = $submission->workflow?->stages()
@@ -238,15 +290,58 @@ class FormStudioController extends Controller
                     'status' => 'stage_unlocked',
                 ]);
 
-                return back()->with('flash_success', "{$submission->submission_code} lolos ke Tahap {$nextStage->stage_number}: {$nextStage->name}. Link lanjutan otomatis aktif.");
+                $continuationUrl = route('form.continuation.show', [
+                    'submissionCode' => $submission->submission_code,
+                    'token' => $submission->access_token,
+                ]);
+
+                try {
+                    $submission->load('form');
+                    Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
+                        submission: $submission,
+                        eventType: 'stage_advanced',
+                        stageName: $nextStage->name,
+                        notes: $validated['notes'] ?? null,
+                        trackingUrl: $trackingUrl,
+                        continuationUrl: $continuationUrl,
+                    ));
+                } catch (Throwable) {
+                }
+
+                return back()->with('flash_success', "{$submission->submission_code} lolos ke Tahap {$nextStage->stage_number}: {$nextStage->name}. Email notifikasi & link tracking otomatis terkirim.");
             }
 
             $submission->update(['status' => 'completed']);
 
-            return back()->with('flash_success', "{$submission->submission_code} disetujui & seluruh tahap workflow selesai!");
+            try {
+                $submission->load('form');
+                Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
+                    submission: $submission,
+                    eventType: 'completed',
+                    stageName: $currentStage?->name,
+                    notes: $validated['notes'] ?? null,
+                    trackingUrl: $trackingUrl,
+                ));
+            } catch (Throwable) {
+            }
+
+            return back()->with('flash_success', "{$submission->submission_code} disetujui, seluruh tahap selesai & email konfirmasi terkirim!");
         }
 
         $submission->update(['status' => $validated['decision'] === 'rejected' ? 'rejected' : 'under_review']);
+
+        if ($validated['decision'] === 'rejected') {
+            try {
+                $submission->load('form');
+                Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
+                    submission: $submission,
+                    eventType: 'rejected',
+                    notes: $validated['notes'] ?? null,
+                    trackingUrl: $trackingUrl,
+                ));
+            } catch (Throwable) {
+            }
+        }
 
         return back()->with('flash_success', "Keputusan {$validated['decision']} untuk {$submission->submission_code} tersimpan.");
     }

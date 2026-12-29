@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\FormSubmissionNotificationMail;
 use App\Models\Form;
 use App\Models\Submission;
 use App\Models\SubmissionResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class PublicFormController extends Controller
 {
@@ -17,6 +20,7 @@ class PublicFormController extends Controller
     {
         $form = Form::where('slug', $slug)
             ->with(['latestVersion', 'workflow.stages'])
+            ->withCount('submissions')
             ->firstOrFail();
 
         return Inertia::render('PublicForm', [
@@ -25,6 +29,8 @@ class PublicFormController extends Controller
             'version' => $form->latestVersion,
             'stage' => $form->workflow?->stages->first(),
             'submission' => null,
+            'availability' => $form->availabilityStatus(),
+            'trackLookupUrl' => route('form.track.lookup'),
         ]);
     }
 
@@ -34,18 +40,37 @@ class PublicFormController extends Controller
         $version = $form->latestVersion;
         abort_unless($version !== null, 404);
 
+        $availability = $form->availabilityStatus();
+        if (! $availability['accepting']) {
+            return back()->with('flash_error', $availability['reason'] ?? 'Formulir tidak lagi menerima jawaban.');
+        }
+
         $validated = $request->validate([
             'submitter_name' => ['required', 'string', 'max:150'],
             'submitter_email' => ['required', 'email', 'max:190'],
             'answers' => ['required', 'array'],
+            'pdp_consent' => ['accepted'],
+        ], [
+            'pdp_consent.accepted' => 'Anda wajib menyetujui pemberitahuan pelindungan data pribadi (UU PDP) sebelum mengirim.',
         ]);
 
-        // Simpan file upload (jika ada field bertipe file seperti Surat Permohonan, CV, Motivation Letter)
+        $normalizedEmail = strtolower(trim($validated['submitter_email']));
+
+        if ($form->getSetting('limit_one_per_email', false)) {
+            $already = Submission::where('form_id', $form->id)
+                ->where('submitter_email', $normalizedEmail)
+                ->first();
+            if ($already) {
+                return back()->with('flash_error', "Email {$normalizedEmail} sudah pernah mengisi formulir ini (Kode: {$already->submission_code}).");
+            }
+        }
+
+        // Simpan file upload (jika ada field bertipe file)
         $processedAnswers = $validated['answers'];
         foreach ($request->file('answers', []) as $fieldKey => $uploadedFile) {
             if ($uploadedFile && $uploadedFile->isValid()) {
-                $storedPath = $uploadedFile->store('form-uploads/' . $form->slug, 'public');
-                $processedAnswers[$fieldKey] = asset('storage/' . $storedPath);
+                $storedPath = $uploadedFile->store('form-uploads/'.$form->slug, 'public');
+                $processedAnswers[$fieldKey] = asset('storage/'.$storedPath);
             }
         }
 
@@ -61,8 +86,8 @@ class PublicFormController extends Controller
             'form_version_id' => $version->id,
             'workflow_id' => $workflow?->id,
             'current_stage_id' => $firstStage?->id,
-            'submitter_name' => $validated['submitter_name'],
-            'submitter_email' => strtolower(trim($validated['submitter_email'])),
+            'submitter_name' => trim($validated['submitter_name']),
+            'submitter_email' => $normalizedEmail,
             'status' => 'under_review',
             'access_token' => Str::random(40),
             'submitted_at' => now(),
@@ -75,9 +100,32 @@ class PublicFormController extends Controller
             'submitted_at' => now(),
         ]);
 
+        $trackingUrl = route('form.track.show', [
+            'submissionCode' => $submission->submission_code,
+            'token' => $submission->access_token,
+        ]);
+
+        // Otomatis kirim salinan jawaban + tautan tracking pribadi ke email pengisi
+        if ($form->getSetting('send_email_copy', true)) {
+            try {
+                $submission->load('form');
+                Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
+                    submission: $submission,
+                    eventType: 'submitted',
+                    answers: $processedAnswers,
+                    stageName: $firstStage?->name,
+                    trackingUrl: $trackingUrl,
+                ));
+            } catch (Throwable) {
+                // Non-blocking: submission tetap tersimpan aman meskipun SMTP belum dikonfigurasi
+            }
+        }
+
         return back()
             ->with('submission_code', $submissionCode)
-            ->with('flash_success', "Pendaftaran berhasil diterima! Simpan Submission ID Anda: {$submissionCode}");
+            ->with('tracking_url', $trackingUrl)
+            ->with('submitter_name_saved', $submission->submitter_name)
+            ->with('flash_success', "Pendaftaran berhasil diterima! Salinan jawaban & link tracking telah dikirim ke {$normalizedEmail}.");
     }
 
     public function showContinuation(string $submissionCode, string $token): Response
@@ -99,6 +147,11 @@ class PublicFormController extends Controller
                 'status' => $submission->status,
                 'access_token' => $submission->access_token,
             ],
+            'availability' => ['accepting' => true, 'reason' => null, 'remaining' => null],
+            'trackLookupUrl' => route('form.track.show', [
+                'submissionCode' => $submission->submission_code,
+                'token' => $submission->access_token,
+            ]),
         ]);
     }
 
@@ -106,24 +159,172 @@ class PublicFormController extends Controller
     {
         $submission = Submission::where('submission_code', $submissionCode)
             ->where('access_token', $token)
-            ->with('currentStage')
+            ->with(['form', 'currentStage'])
             ->firstOrFail();
 
         $validated = $request->validate([
             'answers' => ['required', 'array'],
         ]);
 
+        $processedAnswers = $validated['answers'];
+        foreach ($request->file('answers', []) as $fieldKey => $uploadedFile) {
+            if ($uploadedFile && $uploadedFile->isValid()) {
+                $storedPath = $uploadedFile->store('form-uploads/'.($submission->form?->slug ?? 'general'), 'public');
+                $processedAnswers[$fieldKey] = asset('storage/'.$storedPath);
+            }
+        }
+
         SubmissionResponse::create([
             'submission_id' => $submission->id,
             'stage_id' => $submission->current_stage_id,
-            'answers_json' => $validated['answers'],
+            'answers_json' => $processedAnswers,
             'submitted_at' => now(),
         ]);
 
         $submission->update(['status' => 'under_review']);
 
-        return back()
-            ->with('submission_code', $submission->submission_code)
-            ->with('flash_success', "Jawaban {$submission->currentStage?->name} untuk {$submission->submission_code} berhasil dikirim!");
+        $trackingUrl = route('form.track.show', [
+            'submissionCode' => $submission->submission_code,
+            'token' => $submission->access_token,
+        ]);
+
+        try {
+            Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
+                submission: $submission,
+                eventType: 'submitted',
+                answers: $processedAnswers,
+                stageName: $submission->currentStage?->name,
+                trackingUrl: $trackingUrl,
+            ));
+        } catch (Throwable) {
+        }
+
+        return redirect($trackingUrl)
+            ->with('flash_success', 'Jawaban tahap lanjutan berhasil dikirim! Status Anda kembali dalam peninjauan.');
+    }
+
+    /**
+     * Halaman Tracking Ala Paket (/track/{submissionCode}/{token})
+     */
+    public function track(string $submissionCode, string $token): Response
+    {
+        $submission = Submission::where('submission_code', $submissionCode)
+            ->where('access_token', $token)
+            ->with([
+                'form.workflow.stages',
+                'currentStage',
+                'responses.stage',
+                'reviews',
+            ])
+            ->firstOrFail();
+
+        $stages = $submission->form?->workflow?->stages ?? collect();
+        $currentNum = $submission->currentStage?->stage_number ?? 1;
+
+        $timeline = $stages->map(function ($stage) use ($submission, $currentNum) {
+            $state = 'pending';
+            if ($submission->status === 'completed') {
+                $state = 'done';
+            } elseif ($stage->stage_number < $currentNum) {
+                $state = 'done';
+            } elseif ($stage->stage_number === $currentNum) {
+                $state = $submission->status === 'rejected' ? 'rejected' : 'current';
+            }
+
+            return [
+                'id' => $stage->id,
+                'stage_number' => $stage->stage_number,
+                'name' => $stage->name,
+                'description' => $stage->description,
+                'has_fields' => ! empty($stage->fields_json),
+                'state' => $state,
+            ];
+        })->values();
+
+        $hasContinuationFields = ! empty($submission->currentStage?->fields_json)
+            && ! in_array($submission->status, ['completed', 'rejected'], true);
+
+        return Inertia::render('TrackSubmission', [
+            'submission' => [
+                'submission_code' => $submission->submission_code,
+                'submitter_name' => $submission->submitter_name,
+                'submitter_email' => $submission->submitter_email,
+                'status' => $submission->status,
+                'submitted_at' => optional($submission->submitted_at)->translatedFormat('d M Y, H:i').' WIB',
+                'updated_at' => optional($submission->updated_at)->translatedFormat('d M Y, H:i').' WIB',
+                'current_stage_name' => $submission->currentStage?->name ?? 'Tahap Awal',
+                'access_token' => $submission->access_token,
+            ],
+            'form' => [
+                'title' => $submission->form?->title,
+                'slug' => $submission->form?->slug,
+                'organization_scope' => $submission->form?->organization_scope ?? 'Yayasan Yota Wujudkan Asa',
+            ],
+            'timeline' => $timeline,
+            'responses' => $submission->responses->map(fn ($r) => [
+                'id' => $r->id,
+                'stage_name' => $r->stage?->name ?? 'Pendaftaran Awal',
+                'answers' => $r->answers_json ?? [],
+                'submitted_at' => optional($r->submitted_at)->translatedFormat('d M Y, H:i').' WIB',
+            ])->values(),
+            'reviews' => $submission->reviews->map(fn ($rv) => [
+                'id' => $rv->id,
+                'decision' => $rv->decision,
+                'notes' => $rv->notes,
+                'reviewed_at' => optional($rv->created_at)->translatedFormat('d M Y, H:i').' WIB',
+            ])->values(),
+            'continuationUrl' => $hasContinuationFields
+                ? route('form.continuation.show', ['submissionCode' => $submission->submission_code, 'token' => $submission->access_token])
+                : null,
+            'deleteUrl' => route('form.track.destroy', ['submissionCode' => $submission->submission_code, 'token' => $submission->access_token]),
+        ]);
+    }
+
+    /**
+     * Halaman Cari Status Tracking Manual (/track) pakai Submission ID + Email
+     */
+    public function trackLookup(Request $request): Response|RedirectResponse
+    {
+        if ($request->isMethod('post')) {
+            $validated = $request->validate([
+                'submission_code' => ['required', 'string', 'max:80'],
+                'submitter_email' => ['required', 'email', 'max:190'],
+            ]);
+
+            $found = Submission::where('submission_code', trim($validated['submission_code']))
+                ->where('submitter_email', strtolower(trim($validated['submitter_email'])))
+                ->first();
+
+            if (! $found) {
+                return back()->with('flash_error', 'Data tidak ditemukan. Pastikan Submission ID dan Email sesuai dengan yang Anda kirimkan.');
+            }
+
+            return redirect()->route('form.track.show', [
+                'submissionCode' => $found->submission_code,
+                'token' => $found->access_token,
+            ]);
+        }
+
+        return Inertia::render('TrackSubmission', [
+            'lookupOnly' => true,
+        ]);
+    }
+
+    /**
+     * Hak Penghapusan Data Pribadi (UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi)
+     */
+    public function destroySelf(string $submissionCode, string $token): RedirectResponse
+    {
+        $submission = Submission::where('submission_code', $submissionCode)
+            ->where('access_token', $token)
+            ->firstOrFail();
+
+        $code = $submission->submission_code;
+        $submission->responses()->delete();
+        $submission->reviews()->delete();
+        $submission->delete();
+
+        return redirect()->route('form.track.lookup')
+            ->with('flash_success', "Data pengajuan {$code} beserta seluruh jawaban Anda telah dihapus secara permanen sesuai UU PDP.");
     }
 }

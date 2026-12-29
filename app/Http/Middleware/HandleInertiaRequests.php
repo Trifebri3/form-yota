@@ -31,6 +31,8 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('flash_success'),
                 'error' => fn () => $request->session()->get('flash_error'),
                 'submission_code' => fn () => $request->session()->get('submission_code'),
+                'tracking_url' => fn () => $request->session()->get('tracking_url'),
+                'submitter_name_saved' => fn () => $request->session()->get('submitter_name_saved'),
             ],
             'demoAuthEnabled' => app()->environment(['local', 'testing']),
         ];
