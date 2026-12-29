@@ -6,6 +6,7 @@ use App\Mail\FormSubmissionNotificationMail;
 use App\Models\Form;
 use App\Models\FormTemplate;
 use App\Models\FormVersion;
+use App\Models\FormView;
 use App\Models\Submission;
 use App\Models\SubmissionReview;
 use App\Models\Workflow;
@@ -42,7 +43,7 @@ class FormStudioController extends Controller
         }
 
         $forms = Form::with(['latestVersion', 'workflow.stages'])
-            ->withCount('submissions')
+            ->withCount(['submissions', 'views', 'drafts'])
             ->latest()
             ->get();
 
@@ -53,6 +54,7 @@ class FormStudioController extends Controller
                 'total_forms' => $forms->count(),
                 'total_submissions' => Submission::count(),
                 'pending_reviews' => Submission::where('status', 'under_review')->count(),
+                'total_views' => FormView::count(),
             ],
         ]);
     }
@@ -143,9 +145,63 @@ class FormStudioController extends Controller
             'drafts',
         ]);
 
+        $totalViews = FormView::where('form_id', $form->id)->count();
+        $uniqueVisitors = FormView::where('form_id', $form->id)->distinct('visitor_hash')->count('visitor_hash');
+        $viewsToday = FormView::where('form_id', $form->id)->where('viewed_at', '>=', now()->startOfDay())->count();
+        $submissionsCount = $form->submissions->count();
+        $draftsCount = $form->drafts->count();
+        $conversionRate = $totalViews > 0 ? round(($submissionsCount / $totalViews) * 100, 1) : 0.0;
+
+        $deviceBreakdown = FormView::where('form_id', $form->id)
+            ->selectRaw('device_type, COUNT(*) as total')
+            ->groupBy('device_type')
+            ->pluck('total', 'device_type')
+            ->all();
+
+        $topReferrers = FormView::where('form_id', $form->id)
+            ->selectRaw('COALESCE(referrer_host, "Direct / Link Langsung") as source, COUNT(*) as total')
+            ->groupBy('source')
+            ->orderByDesc('total')
+            ->limit(6)
+            ->get()
+            ->map(fn ($r) => ['source' => $r->source, 'total' => (int) $r->total])
+            ->values()
+            ->all();
+
+        $daily7d = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = now()->subDays($i);
+            $dayViews = FormView::where('form_id', $form->id)
+                ->whereBetween('viewed_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                ->count();
+            $daySubs = $form->submissions
+                ->filter(fn ($s) => $s->submitted_at && $s->submitted_at->isSameDay($day))
+                ->count();
+            $daily7d[] = [
+                'date' => $day->format('d M'),
+                'views' => $dayViews,
+                'submissions' => $daySubs,
+            ];
+        }
+
         return Inertia::render('FormStudio', [
             'form' => $form,
             'publicUrl' => route('form.public.show', ['slug' => $form->slug]),
+            'analytics' => [
+                'total_views' => $totalViews,
+                'unique_visitors' => $uniqueVisitors,
+                'views_today' => $viewsToday,
+                'submissions_count' => $submissionsCount,
+                'drafts_count' => $draftsCount,
+                'conversion_rate' => $conversionRate,
+                'devices' => [
+                    'mobile' => (int) ($deviceBreakdown['mobile'] ?? 0),
+                    'desktop' => (int) ($deviceBreakdown['desktop'] ?? 0),
+                    'tablet' => (int) ($deviceBreakdown['tablet'] ?? 0),
+                ],
+                'top_referrers' => $topReferrers,
+                'daily_7d' => $daily7d,
+            ],
         ]);
     }
 

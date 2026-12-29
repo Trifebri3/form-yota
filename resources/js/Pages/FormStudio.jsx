@@ -30,7 +30,7 @@ const emptyDraft = {
     showIfEquals: '',
 };
 
-export default function FormStudio({ form, publicUrl }) {
+export default function FormStudio({ form, publicUrl, analytics = {} }) {
     const settings = form.settings_json ?? {};
     const [tab, setTab] = useState('builder');
     const [fields, setFields] = useState(form.latest_version?.fields_json ?? []);
@@ -153,7 +153,7 @@ export default function FormStudio({ form, publicUrl }) {
                     </div>
                 </div>
 
-                {/* 5 Studio Tabs */}
+                {/* 6 Studio Tabs */}
                 <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
                     {[
                         ['builder', `1. Edit Field & Segmen (${fields.length})`],
@@ -161,6 +161,7 @@ export default function FormStudio({ form, publicUrl }) {
                         ['workflow', `3. Multi-Step Workflow (${form.workflow?.stages?.length ?? 0} tahap)`],
                         ['submissions', `4. Submission & PDF (${form.submissions?.length ?? 0})`],
                         ['drafts', `5. Draft Peserta (${form.drafts?.length ?? 0})`],
+                        ['analytics', `6. Statistik & Klik (${analytics.total_views ?? 0})`],
                     ].map(([id, label]) => (
                         <button
                             key={id}
@@ -596,6 +597,104 @@ export default function FormStudio({ form, publicUrl }) {
                                 </div>
                             ))
                         )}
+                    </div>
+                )}
+
+                {/* TAB 6: STATISTIK & ANALITIK KLIK FORM */}
+                {tab === 'analytics' && (
+                    <div className="space-y-5">
+                        {/* 5 KPI Cards */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+                                <p className="text-[11px] font-bold uppercase text-slate-500">Total Klik / Buka</p>
+                                <p className="text-2xl font-extrabold text-[#0D381E] mt-1">{analytics.total_views ?? 0}</p>
+                                <p className="text-[11px] text-emerald-700 mt-0.5">Hari ini: {analytics.views_today ?? 0}</p>
+                            </div>
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+                                <p className="text-[11px] font-bold uppercase text-slate-500">Pengunjung Unik</p>
+                                <p className="text-2xl font-extrabold text-[#0D381E] mt-1">{analytics.unique_visitors ?? 0}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Perangkat berbeda</p>
+                            </div>
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+                                <p className="text-[11px] font-bold uppercase text-slate-500">Berhasil Submit</p>
+                                <p className="text-2xl font-extrabold text-[#144D29] mt-1">{analytics.submissions_count ?? 0}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Jawaban masuk</p>
+                            </div>
+                            <div className="rounded-2xl bg-white border border-slate-200 p-4">
+                                <p className="text-[11px] font-bold uppercase text-slate-500">Draft Aktif</p>
+                                <p className="text-2xl font-extrabold text-amber-700 mt-1">{analytics.drafts_count ?? 0}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">Belum kirim final</p>
+                            </div>
+                            <div className="rounded-2xl bg-[#0D381E] text-white border border-[#144D29] p-4 col-span-2 sm:col-span-1">
+                                <p className="text-[11px] font-bold uppercase text-[#BEF264]">Conversion Rate</p>
+                                <p className="text-2xl font-extrabold text-white mt-1">{analytics.conversion_rate ?? 0}%</p>
+                                <p className="text-[11px] text-emerald-200 mt-0.5">Submit / Total Klik</p>
+                            </div>
+                        </div>
+
+                        <div className="grid lg:grid-cols-12 gap-5">
+                            {/* 7-Day Traffic Bar Chart */}
+                            <div className="lg:col-span-7 rounded-2xl bg-white border border-slate-200 p-5 space-y-4">
+                                <h3 className="text-sm font-bold text-[#0D381E]">Tren Klik &amp; Pengiriman (7 Hari Terakhir)</h3>
+                                <div className="space-y-2.5">
+                                    {(() => {
+                                        const rows = analytics.daily_7d ?? [];
+                                        const maxVal = Math.max(1, ...rows.map((r) => r.views));
+                                        return rows.map((r) => (
+                                            <div key={r.date} className="grid grid-cols-12 items-center gap-2 text-xs">
+                                                <span className="col-span-2 font-mono text-slate-500">{r.date}</span>
+                                                <div className="col-span-7 h-5 bg-slate-100 rounded-lg overflow-hidden flex items-center">
+                                                    <div
+                                                        className="h-full bg-[#144D29] rounded-lg transition-all"
+                                                        style={{ width: `${Math.max(r.views > 0 ? 6 : 0, Math.round((r.views / maxVal) * 100))}%` }}
+                                                    />
+                                                </div>
+                                                <span className="col-span-3 text-right font-semibold text-slate-700">
+                                                    {r.views} klik · <span className="text-emerald-700">{r.submissions} sub</span>
+                                                </span>
+                                            </div>
+                                        ));
+                                    })()}
+                                </div>
+                            </div>
+
+                            {/* Devices & Referrers */}
+                            <div className="lg:col-span-5 space-y-5">
+                                <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3">
+                                    <h3 className="text-sm font-bold text-[#0D381E]">Perangkat Pengunjung</h3>
+                                    <div className="grid grid-cols-3 gap-2.5 text-center">
+                                        <div className="rounded-xl bg-[#F4F8F5] p-3">
+                                            <p className="text-[11px] text-slate-500">Mobile (HP)</p>
+                                            <p className="text-lg font-extrabold text-[#144D29]">{analytics.devices?.mobile ?? 0}</p>
+                                        </div>
+                                        <div className="rounded-xl bg-[#F4F8F5] p-3">
+                                            <p className="text-[11px] text-slate-500">Desktop</p>
+                                            <p className="text-lg font-extrabold text-[#0D381E]">{analytics.devices?.desktop ?? 0}</p>
+                                        </div>
+                                        <div className="rounded-xl bg-[#F4F8F5] p-3">
+                                            <p className="text-[11px] text-slate-500">Tablet</p>
+                                            <p className="text-lg font-extrabold text-slate-700">{analytics.devices?.tablet ?? 0}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-2.5">
+                                    <h3 className="text-sm font-bold text-[#0D381E]">Sumber Trafik / Referrer Teratas</h3>
+                                    {(analytics.top_referrers ?? []).length === 0 ? (
+                                        <p className="text-xs text-slate-400">Belum ada data kunjungan.</p>
+                                    ) : (
+                                        <div className="divide-y divide-slate-100 text-xs">
+                                            {(analytics.top_referrers ?? []).map((rf) => (
+                                                <div key={rf.source} className="py-2 flex items-center justify-between">
+                                                    <span className="font-medium text-slate-700 truncate pr-3">{rf.source}</span>
+                                                    <span className="font-bold text-[#144D29] shrink-0">{rf.total} klik</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 )}
             </div>

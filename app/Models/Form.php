@@ -86,4 +86,9 @@ class Form extends Model
     {
         return $this->hasMany(FormDraft::class)->latest('last_saved_at');
     }
+
+    public function views(): HasMany
+    {
+        return $this->hasMany(FormView::class);
+    }
 }

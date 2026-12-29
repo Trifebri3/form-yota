@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\FormSubmissionNotificationMail;
 use App\Models\Form;
 use App\Models\FormDraft;
+use App\Models\FormView;
 use App\Models\Submission;
 use App\Models\SubmissionResponse;
 use App\Services\SubmissionPdfBundleService;
@@ -25,6 +26,30 @@ class PublicFormController extends Controller
             ->with(['latestVersion', 'workflow.stages'])
             ->withCount('submissions')
             ->firstOrFail();
+
+        // Catat statistik klik / kunjungan form secara otomatis
+        try {
+            $ua = (string) $request->userAgent();
+            $device = 'desktop';
+            if (preg_match('/ipad|tablet|playbook|silk/i', $ua)) {
+                $device = 'tablet';
+            } elseif (preg_match('/mobile|android|iphone|ipod|blackberry|opera mini/i', $ua)) {
+                $device = 'mobile';
+            }
+            $ref = (string) $request->headers->get('referer', '');
+            $refHost = $ref !== '' ? (parse_url($ref, PHP_URL_HOST) ?: null) : null;
+
+            FormView::create([
+                'form_id' => $form->id,
+                'visitor_hash' => sha1(((string) $request->ip()).'|'.$ua),
+                'device_type' => $device,
+                'referrer_host' => $refHost ? Str::limit($refHost, 120, '') : 'Direct / Link Langsung',
+                'utm_source' => $request->query('utm_source') ? Str::limit((string) $request->query('utm_source'), 80, '') : null,
+                'ip_address' => $request->ip(),
+                'viewed_at' => now(),
+            ]);
+        } catch (Throwable) {
+        }
 
         $initialDraft = null;
         $draftToken = trim((string) $request->query('draft', ''));
