@@ -341,6 +341,12 @@ class PublicFormController extends Controller
 
             $canViewContent = $stage->isVisibleTo($submission);
 
+            $hasStageFields = $canViewContent && ! empty($stage->fields_json);
+            $stageSubmitted = $submission->responses->contains('stage_id', $stage->id);
+            $canFillStageForm = $hasStageFields
+                && $stage->id === $submission->current_stage_id
+                && ! in_array($submission->status, ['completed', 'rejected'], true);
+
             return [
                 'id' => $stage->id,
                 'stage_number' => $stage->stage_number,
@@ -350,7 +356,11 @@ class PublicFormController extends Controller
                 'can_view_content' => $canViewContent,
                 'content_html' => $canViewContent ? $stage->content_html : null,
                 'resources' => $canViewContent ? ($stage->resources_json ?? []) : [],
-                'has_fields' => $canViewContent && ! empty($stage->fields_json),
+                'has_fields' => $hasStageFields,
+                'stage_form_submitted' => $stageSubmitted,
+                'stage_form_url' => $canFillStageForm
+                    ? route('form.continuation.show', ['submissionCode' => $submission->submission_code, 'token' => $submission->access_token])
+                    : null,
                 'state' => $state,
             ];
         })->values();
@@ -385,7 +395,9 @@ class PublicFormController extends Controller
                 'id' => $rv->id,
                 'decision' => $rv->decision,
                 'notes' => $rv->notes,
-                'reviewed_at' => optional($rv->created_at)->translatedFormat('d M Y, H:i').' WIB',
+                'reviewed_at' => ($rv->reviewed_at ?? $rv->created_at)
+                    ? ($rv->reviewed_at ?? $rv->created_at)->translatedFormat('d M Y, H:i').' WIB'
+                    : '',
             ])->values(),
             'continuationUrl' => $hasContinuationFields
                 ? route('form.continuation.show', ['submissionCode' => $submission->submission_code, 'token' => $submission->access_token])

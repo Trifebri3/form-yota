@@ -191,25 +191,50 @@ export default function TrackSubmission({
                                                         <>
                                                             {step.content_html && (
                                                                 <div
-                                                                    className="mt-2.5 p-3.5 rounded-2xl bg-[#F6FAF7] border border-emerald-100 text-xs text-slate-700 leading-relaxed prose prose-sm max-w-none"
+                                                                    className="mt-2.5 p-4 rounded-2xl bg-[#F6FAF7] border border-emerald-200/80 text-xs text-slate-700 leading-relaxed prose prose-sm max-w-none [&_img]:rounded-xl [&_img]:max-w-full [&_img]:my-2 [&_a]:text-[#144D29] [&_a]:underline"
                                                                     dangerouslySetInnerHTML={{ __html: step.content_html }}
                                                                 />
                                                             )}
                                                             {(step.resources ?? []).length > 0 && (
-                                                                <div className="mt-2 flex flex-wrap gap-2">
+                                                                <div className="mt-2.5 flex flex-wrap gap-2">
                                                                     {step.resources.map((res, rIdx) => (
                                                                         <a
                                                                             key={rIdx}
                                                                             href={res.url}
                                                                             target="_blank"
                                                                             rel="noopener noreferrer"
-                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-[#144D29] border border-emerald-200 text-xs font-bold shadow-2xs transition"
+                                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#144D29] border border-emerald-200 text-xs font-bold shadow-2xs transition"
                                                                         >
                                                                             <span>{res.label}</span>
                                                                             <span>↗</span>
                                                                         </a>
                                                                     ))}
                                                                 </div>
+                                                            )}
+                                                            {step.stage_form_url && (
+                                                                <div className="mt-3 p-4 rounded-2xl bg-[#0D381E] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                                    <div>
+                                                                        <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#BEF264]">
+                                                                            Formulir Tahap Ini Terbuka
+                                                                        </p>
+                                                                        <p className="text-xs font-semibold text-emerald-50 mt-0.5">
+                                                                            {step.stage_form_submitted
+                                                                                ? 'Anda sudah mengirim isian tahap ini. Klik tombol di kanan jika perlu melengkapi kembali.'
+                                                                                : `Silakan isi formulir lanjutan untuk ${step.name} tanpa mengulang identitas.`}
+                                                                        </p>
+                                                                    </div>
+                                                                    <a
+                                                                        href={step.stage_form_url}
+                                                                        className="px-4 py-2 rounded-xl bg-[#BEF264] hover:bg-[#d9f99d] text-[#0D381E] text-xs font-extrabold whitespace-nowrap text-center transition"
+                                                                    >
+                                                                        Isi Formulir Tahap Ini →
+                                                                    </a>
+                                                                </div>
+                                                            )}
+                                                            {!step.stage_form_url && step.has_fields && step.stage_form_submitted && (
+                                                                <p className="mt-2 inline-block px-2.5 py-1 rounded-lg bg-emerald-50 text-[#144D29] text-[11px] font-bold">
+                                                                    Formulir tahap ini telah dikirim.
+                                                                </p>
                                                             )}
                                                         </>
                                                     ) : (
