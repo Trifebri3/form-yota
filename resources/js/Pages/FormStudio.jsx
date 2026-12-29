@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import FormLayout from '../Layouts/FormLayout';
+import GoogleStyleFormBuilder from '../Components/GoogleStyleFormBuilder';
 import RichStageEditor from '../Components/RichStageEditor';
 import { CheckCircle2, Download, ExternalLink, Link2, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 
@@ -41,6 +42,7 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
     const [editingIndex, setEditingIndex] = useState(null);
 
     const stageForm = useForm({ name: '', description: '', extra_question: '' });
+    const [showAddStage, setShowAddStage] = useState(stages.length === 0);
     const [editingStage, setEditingStage] = useState(stages[0] ?? null);
     const [stageEditor, setStageEditor] = useState({
         name: stages[0]?.name ?? '',
@@ -171,8 +173,9 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
         });
     };
 
-    const publishVersion = () => {
-        router.post(`/studio/${form.id}/versions`, { fields }, { preserveScroll: true });
+    const publishVersion = (nextFields = null) => {
+        const payloadFields = Array.isArray(nextFields) ? nextFields : fields;
+        router.post(`/studio/${form.id}/versions`, { fields: payloadFields }, { preserveScroll: true });
     };
 
     const saveSettings = (e) => {
