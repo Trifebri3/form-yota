@@ -446,11 +446,10 @@ class PublicFormController extends Controller
             ->firstOrFail();
 
         $code = $submission->submission_code;
-        $submission->responses()->delete();
-        $submission->reviews()->delete();
+        // Soft-delete: hilang sepenuhnya dari sisi peserta & email berhenti, namun arsip tetap tersimpan untuk audit Admin
         $submission->delete();
 
         return redirect()->route('form.track.lookup')
-            ->with('flash_success', "Data pengajuan {$code} beserta seluruh jawaban Anda telah dihapus secara permanen sesuai UU PDP.");
+            ->with('flash_success', "Data pengajuan {$code} telah dihapus dari akses Anda dan tidak lagi menerima email notifikasi.");
     }
 }

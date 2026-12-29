@@ -141,6 +141,7 @@ class FormStudioController extends Controller
             'versions',
             'latestVersion',
             'workflow.stages',
+            'submissions' => fn ($q) => $q->withTrashed()->latest('submitted_at'),
             'submissions.currentStage',
             'submissions.responses.stage',
             'submissions.reviews',
@@ -571,7 +572,7 @@ class FormStudioController extends Controller
     {
         abort_unless($request->user() !== null, 401);
 
-        $submissions = $form->submissions()->with(['currentStage', 'responses'])->get();
+        $submissions = $form->submissions()->withTrashed()->with(['currentStage', 'responses'])->get();
 
         return response()->streamDownload(function () use ($submissions): void {
             $out = fopen('php://output', 'w');

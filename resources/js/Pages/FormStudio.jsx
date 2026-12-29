@@ -713,6 +713,11 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                                 </span>
                                                 <span className="font-bold text-slate-900">{sub.submitter_name}</span>
                                                 <span className="text-xs text-slate-500">({sub.submitter_email})</span>
+                                                {sub.deleted_at && (
+                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800">
+                                                        Dihapus Peserta (Arsip Sistem)
+                                                    </span>
+                                                )}
                                             </div>
                                             <p className="text-xs text-slate-600 mt-1">
                                                 Tahap Aktif: <strong>{sub.current_stage?.name ?? 'Selesai'}</strong> · Status: <strong className="uppercase">{sub.status}</strong>

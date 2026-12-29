@@ -14,7 +14,7 @@ class ExcelExportService
      */
     public function buildFormWorkbook(Form $form): string
     {
-        $submissions = $form->submissions()->with(['currentStage', 'responses'])->get();
+        $submissions = $form->submissions()->withTrashed()->with(['currentStage', 'responses'])->get();
         $fields = collect($form->latestVersion?->fields_json ?? [])
             ->filter(fn ($f) => ($f['type'] ?? '') !== 'section')
             ->values();

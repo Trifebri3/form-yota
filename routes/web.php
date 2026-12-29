@@ -37,6 +37,6 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/studio/{form}/short-link', [FormStudioController::class, 'generateShortLink'])->name('form.shortlink');
     Route::get('/studio/{form}/export', [FormStudioController::class, 'exportCsv'])->name('form.export');
     Route::get('/studio/{form}/export-excel', [FormStudioController::class, 'exportExcel'])->name('form.export.excel');
-    Route::get('/submissions/{submission}/pdf-bundle', [FormStudioController::class, 'downloadPdfBundle'])->name('form.submissions.pdf');
-    Route::post('/submissions/{submission}/review', [FormStudioController::class, 'reviewSubmission'])->name('form.submissions.review');
+    Route::get('/submissions/{submission}/pdf-bundle', [FormStudioController::class, 'downloadPdfBundle'])->withTrashed()->name('form.submissions.pdf');
+    Route::post('/submissions/{submission}/review', [FormStudioController::class, 'reviewSubmission'])->withTrashed()->name('form.submissions.review');
 });
