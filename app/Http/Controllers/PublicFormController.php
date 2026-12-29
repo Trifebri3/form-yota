@@ -243,11 +243,17 @@ class PublicFormController extends Controller
             ->with(['form.workflow.stages', 'currentStage', 'responses'])
             ->firstOrFail();
 
+        $stagePayload = null;
+        if ($submission->currentStage) {
+            $stagePayload = $submission->currentStage->toArray();
+            $stagePayload['resources_json'] = $this->filterStageResources($submission->currentStage->resources_json ?? []);
+        }
+
         return Inertia::render('PublicForm', [
             'mode' => 'continuation',
             'form' => $submission->form,
             'version' => null,
-            'stage' => $submission->currentStage,
+            'stage' => $stagePayload,
             'submission' => [
                 'submission_code' => $submission->submission_code,
                 'submitter_name' => $submission->submitter_name,
@@ -355,7 +361,7 @@ class PublicFormController extends Controller
                 'visibility' => $stage->visibility ?: 'passed_only',
                 'can_view_content' => $canViewContent,
                 'content_html' => $canViewContent ? $stage->content_html : null,
-                'resources' => $canViewContent ? ($stage->resources_json ?? []) : [],
+                'resources' => $canViewContent ? $this->filterStageResources($stage->resources_json ?? []) : [],
                 'has_fields' => $hasStageFields,
                 'stage_form_submitted' => $stageSubmitted,
                 'stage_form_url' => $canFillStageForm
@@ -451,5 +457,36 @@ class PublicFormController extends Controller
 
         return redirect()->route('form.track.lookup')
             ->with('flash_success', "Data pengajuan {$code} telah dihapus dari akses Anda dan tidak lagi menerima email notifikasi.");
+    }
+
+    /**
+     * Saring tautan/tombol rahasia tahap di sisi server agar URL tidak pernah bocor setelah kedaluwarsa.
+     *
+     * @param  array<int, array<string, mixed>>  $resources
+     * @return array<int, array<string, mixed>>
+     */
+    private function filterStageResources(array $resources): array
+    {
+        return collect($resources)->map(function ($res) {
+            $expiresAtRaw = $res['expires_at'] ?? null;
+            $isExpired = false;
+            $expiresLabel = null;
+
+            if (! empty($expiresAtRaw)) {
+                try {
+                    $dt = \Illuminate\Support\Carbon::parse((string) $expiresAtRaw);
+                    $isExpired = $dt->isPast();
+                    $expiresLabel = $dt->translatedFormat('d M Y, H:i').' WIB';
+                } catch (Throwable) {
+                }
+            }
+
+            return [
+                'label' => (string) ($res['label'] ?? 'Tautan'),
+                'url' => $isExpired ? null : (string) ($res['url'] ?? ''),
+                'is_expired' => $isExpired,
+                'expires_at_label' => $expiresLabel,
+            ];
+        })->values()->all();
     }
 }

@@ -56,6 +56,7 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
     });
     const [newResLabel, setNewResLabel] = useState('');
     const [newResUrl, setNewResUrl] = useState('');
+    const [newResExpires, setNewResExpires] = useState('');
     const [newStageQ, setNewStageQ] = useState('');
     const [newStageQType, setNewStageQType] = useState('long_text');
 
@@ -102,9 +103,11 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
             mergedResources.push({
                 label: newResLabel.trim() || 'Buka Tautan',
                 url: newResUrl.trim(),
+                expires_at: newResExpires || null,
             });
             setNewResLabel('');
             setNewResUrl('');
+            setNewResExpires('');
             setStageEditor((prev) => ({ ...prev, resources: mergedResources }));
         }
 
@@ -514,36 +517,64 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                             />
                                         </div>
 
-                                        <div className="space-y-2 pt-2 border-t border-slate-100">
-                                            <label className="block text-xs font-bold text-slate-800">Tombol Tautan / Materi Tambahan (Opsional)</label>
+                                        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-800">Tombol Tautan / Materi Rahasia (Opsional)</label>
+                                                <p className="text-[11px] text-slate-500">
+                                                    Anda dapat mengatur tanggal kedaluwarsa untuk tautan sensitif (seperti Grup WA / Zoom). Setelah lewat batas waktu, tautan otomatis dikunci dan URL disembunyikan dari server.
+                                                </p>
+                                            </div>
                                             {stageEditor.resources.map((r, idx) => (
-                                                <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-2 rounded-lg">
-                                                    <span className="truncate"><strong>{r.label}</strong> — {r.url}</span>
-                                                    <button type="button" onClick={() => setStageEditor({ ...stageEditor, resources: stageEditor.resources.filter((_, i) => i !== idx) })} className="text-rose-600 font-bold px-2">Hapus</button>
+                                                <div key={idx} className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200/70 px-3 py-2 rounded-xl">
+                                                    <div className="min-w-0">
+                                                        <p className="truncate"><strong>{r.label}</strong> — <span className="text-slate-600">{r.url}</span></p>
+                                                        <p className="text-[10px] text-slate-500 mt-0.5">
+                                                            {r.expires_at ? `Kedaluwarsa otomatis: ${String(r.expires_at).replace('T', ' ')}` : 'Aktif tanpa batas waktu'}
+                                                        </p>
+                                                    </div>
+                                                    <button type="button" onClick={() => setStageEditor({ ...stageEditor, resources: stageEditor.resources.filter((_, i) => i !== idx) })} className="text-rose-600 font-bold px-2 py-1 hover:bg-rose-50 rounded-lg">Hapus</button>
                                                 </div>
                                             ))}
-                                            <div className="grid grid-cols-12 gap-2">
+                                            <div className="grid sm:grid-cols-12 gap-2">
                                                 <input
                                                     value={newResLabel}
                                                     onChange={(ev) => setNewResLabel(ev.target.value)}
                                                     placeholder="Judul tombol (contoh: Gabung Grup WA)"
-                                                    className="col-span-5 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                                    className="sm:col-span-4 rounded-xl border border-slate-200 px-3 py-2 text-xs"
                                                 />
                                                 <input
                                                     value={newResUrl}
                                                     onChange={(ev) => setNewResUrl(ev.target.value)}
                                                     placeholder="https://..."
-                                                    className="col-span-5 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                                    className="sm:col-span-4 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                                />
+                                                <input
+                                                    type="datetime-local"
+                                                    value={newResExpires}
+                                                    onChange={(ev) => setNewResExpires(ev.target.value)}
+                                                    title="Tanggal & jam kedaluwarsa tautan (opsional)"
+                                                    className="sm:col-span-3 rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        if (!newResLabel.trim() || !newResUrl.trim()) return;
-                                                        setStageEditor({ ...stageEditor, resources: [...stageEditor.resources, { label: newResLabel.trim(), url: newResUrl.trim() }] });
+                                                        if (!newResUrl.trim()) return;
+                                                        setStageEditor({
+                                                            ...stageEditor,
+                                                            resources: [
+                                                                ...stageEditor.resources,
+                                                                {
+                                                                    label: newResLabel.trim() || 'Buka Tautan',
+                                                                    url: newResUrl.trim(),
+                                                                    expires_at: newResExpires || null,
+                                                                },
+                                                            ],
+                                                        });
                                                         setNewResLabel('');
                                                         setNewResUrl('');
+                                                        setNewResExpires('');
                                                     }}
-                                                    className="col-span-2 rounded-xl bg-[#E8F3EB] hover:bg-[#d5ebd9] text-[#144D29] text-xs font-bold"
+                                                    className="sm:col-span-1 rounded-xl bg-[#E8F3EB] hover:bg-[#d5ebd9] text-[#144D29] text-xs font-bold py-2"
                                                 >
                                                     + Link
                                                 </button>

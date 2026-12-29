@@ -349,6 +349,7 @@ class FormStudioController extends Controller
             'resources' => ['nullable', 'array'],
             'resources.*.label' => ['required_with:resources.*.url', 'string', 'max:120'],
             'resources.*.url' => ['required_with:resources.*.label', 'string', 'max:500'],
+            'resources.*.expires_at' => ['nullable', 'date'],
             'fields' => ['nullable', 'array'],
         ]);
 
@@ -364,6 +365,11 @@ class FormStudioController extends Controller
 
         $resources = collect($validated['resources'] ?? [])
             ->filter(fn ($r) => ! empty($r['label']) && ! empty($r['url']))
+            ->map(fn ($r) => [
+                'label' => trim((string) $r['label']),
+                'url' => trim((string) $r['url']),
+                'expires_at' => ! empty($r['expires_at']) ? (string) $r['expires_at'] : null,
+            ])
             ->values()
             ->all();
 

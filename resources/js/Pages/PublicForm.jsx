@@ -418,16 +418,31 @@ export default function PublicForm({
                                         {(stage.resources_json ?? []).length > 0 && (
                                             <div className="flex flex-wrap gap-2 pt-1">
                                                 {stage.resources_json.map((res, rIdx) => (
-                                                    <a
-                                                        key={rIdx}
-                                                        href={res.url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#144D29] border border-emerald-200 text-xs font-bold shadow-2xs transition"
-                                                    >
-                                                        <span>{res.label}</span>
-                                                        <span>↗</span>
-                                                    </a>
+                                                    res.is_expired || !res.url ? (
+                                                        <span
+                                                            key={rIdx}
+                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-xs font-semibold cursor-not-allowed"
+                                                        >
+                                                            <span>{res.label}</span>
+                                                            <span className="text-[10px] font-bold text-rose-600">(Kedaluwarsa)</span>
+                                                        </span>
+                                                    ) : (
+                                                        <a
+                                                            key={rIdx}
+                                                            href={res.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#144D29] border border-emerald-200 text-xs font-bold shadow-2xs transition"
+                                                        >
+                                                            <span>{res.label}</span>
+                                                            {res.expires_at_label && (
+                                                                <span className="text-[10px] font-normal text-slate-500">
+                                                                    (s.d. {res.expires_at_label})
+                                                                </span>
+                                                            )}
+                                                            <span>↗</span>
+                                                        </a>
+                                                    )
                                                 ))}
                                             </div>
                                         )}
