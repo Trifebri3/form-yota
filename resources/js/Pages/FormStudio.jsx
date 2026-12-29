@@ -95,7 +95,22 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
     const saveStageEditor = (e) => {
         if (e) e.preventDefault();
         if (!editingStage) return;
-        router.patch(`/studio/${form.id}/stages/${editingStage.id}`, stageEditor, {
+
+        let mergedResources = [...(stageEditor.resources ?? [])];
+        if (newResUrl.trim()) {
+            mergedResources.push({
+                label: newResLabel.trim() || 'Buka Tautan',
+                url: newResUrl.trim(),
+            });
+            setNewResLabel('');
+            setNewResUrl('');
+            setStageEditor((prev) => ({ ...prev, resources: mergedResources }));
+        }
+
+        router.patch(`/studio/${form.id}/stages/${editingStage.id}`, {
+            ...stageEditor,
+            resources: mergedResources,
+        }, {
             preserveScroll: true,
         });
     };
