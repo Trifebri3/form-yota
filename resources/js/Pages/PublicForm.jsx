@@ -403,6 +403,37 @@ export default function PublicForm({
                                     </div>
                                 )}
 
+                                {/* Konten Teks Editor, Gambar & Tombol Tautan Khusus Tahap Aktif */}
+                                {(stage?.content_html || (stage?.resources_json ?? []).length > 0) && (
+                                    <div className="rounded-2xl bg-[#F6FAF7] border border-emerald-200/80 p-4 sm:p-5 space-y-3">
+                                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#144D29]">
+                                            Informasi &amp; Pengumuman — {stage.name}
+                                        </p>
+                                        {stage.content_html && (
+                                            <div
+                                                className="text-xs sm:text-sm text-slate-700 leading-relaxed prose prose-sm max-w-none [&_img]:rounded-xl [&_img]:max-w-full [&_img]:my-2 [&_a]:text-[#144D29] [&_a]:underline"
+                                                dangerouslySetInnerHTML={{ __html: stage.content_html }}
+                                            />
+                                        )}
+                                        {(stage.resources_json ?? []).length > 0 && (
+                                            <div className="flex flex-wrap gap-2 pt-1">
+                                                {stage.resources_json.map((res, rIdx) => (
+                                                    <a
+                                                        key={rIdx}
+                                                        href={res.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#144D29] border border-emerald-200 text-xs font-bold shadow-2xs transition"
+                                                    >
+                                                        <span>{res.label}</span>
+                                                        <span>↗</span>
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
                                 {/* Segment Stepper Bar (Jika Form Memiliki Segmen/Section) */}
                                 {isMultiSegment && availability.accepting && (
                                     <div className="space-y-2.5">
@@ -483,6 +514,29 @@ export default function PublicForm({
                                     <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center space-y-2">
                                         <p className="text-base font-bold text-slate-800">Formulir Tidak Menerima Jawaban</p>
                                         <p className="text-xs text-slate-500">{availability.reason}</p>
+                                    </div>
+                                ) : (mode === 'continuation' && fields.length === 0) ? (
+                                    <div className="space-y-4">
+                                        <div className="rounded-2xl bg-[#F4F6F3] p-4 text-xs text-slate-700">
+                                            <p className="font-bold text-[#144D29]">Identitas Terhubung Otomatis ({submission.submission_code})</p>
+                                            <p className="mt-0.5">{submission.submitter_name} · {submission.submitter_email}</p>
+                                        </div>
+                                        <div className="rounded-2xl border border-emerald-200/80 bg-white p-5 text-center space-y-3">
+                                            <p className="text-sm font-bold text-[#0D381E]">
+                                                Tahap ini tidak memerlukan pengisian formulir tambahan.
+                                            </p>
+                                            <p className="text-xs text-slate-500">
+                                                Silakan baca informasi atau pengumuman di atas, lalu pantau riwayat perjalanan pengajuan Anda pada halaman tracking.
+                                            </p>
+                                            {trackLookupUrl && (
+                                                <a
+                                                    href={trackLookupUrl}
+                                                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#144D29] hover:bg-[#0D381E] text-white text-xs font-bold transition"
+                                                >
+                                                    Lihat Riwayat &amp; Status Lengkap →
+                                                </a>
+                                            )}
+                                        </div>
                                     </div>
                                 ) : (
                                     <form onSubmit={handleSubmit} className="space-y-5">
