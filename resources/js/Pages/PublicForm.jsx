@@ -261,7 +261,7 @@ export default function PublicForm({
 
     const InfoPanel = (
         <aside className="space-y-6 lg:sticky lg:top-8">
-            <div className="space-y-4">
+            <div className="hidden lg:block space-y-4">
                 <div className="flex items-center gap-3">
                     <img src="/logo.png" alt="Yota Adiwidya Center" className="h-9 w-auto object-contain" />
                     <span className="h-6 w-px bg-slate-300" />
@@ -274,17 +274,20 @@ export default function PublicForm({
 
             <div className="space-y-3">
                 {settings.banner_url && (
-                    <div className="rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-[#0D381E]">
+                    <div className="hidden lg:block rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-[#0D381E]">
                         <img src={settings.banner_url} alt={form.title} className="w-full aspect-[16/9] object-cover" />
                     </div>
                 )}
-                <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold text-[#0D381E] tracking-tight leading-[1.18]">
+                <h1 className="hidden lg:block text-2xl sm:text-3xl lg:text-[34px] font-extrabold text-[#0D381E] tracking-tight leading-[1.18]">
                     {form.title}
                 </h1>
                 {form.description && (
-                    <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
-                        {form.description}
-                    </p>
+                    <div className="space-y-1">
+                        <p className="lg:hidden text-[11px] font-bold uppercase tracking-wider text-slate-400">Informasi Formulir</p>
+                        <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                            {form.description}
+                        </p>
+                    </div>
                 )}
             </div>
 
