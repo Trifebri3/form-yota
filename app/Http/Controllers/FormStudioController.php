@@ -13,6 +13,7 @@ use App\Models\Workflow;
 use App\Models\WorkflowStage;
 use App\Services\ExcelExportService;
 use App\Services\SubmissionPdfBundleService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -334,7 +335,7 @@ class FormStudioController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:500'],
-            'content_html' => ['nullable', 'string', 'max:20000'],
+            'content_html' => ['nullable', 'string', 'max:100000'],
             'visibility' => ['required', 'in:public,passed_only,rejected_only,specific_emails'],
             'allowed_emails_text' => ['nullable', 'string', 'max:4000'],
             'resources' => ['nullable', 'array'],
@@ -369,6 +370,34 @@ class FormStudioController extends Controller
         ]);
 
         return back()->with('flash_success', "Konten, visibilitas & formulir untuk {$stage->name} berhasil diperbarui.");
+    }
+
+    public function uploadMedia(Request $request, Form $form): JsonResponse
+    {
+        abort_unless($request->user() !== null, 401);
+
+        $validated = $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
+        ], [
+            'image.required' => 'Pilih file gambar terlebih dahulu.',
+            'image.image' => 'File yang diunggah harus berupa gambar.',
+            'image.mimes' => 'Format gambar yang didukung: JPG, PNG, WebP, atau GIF.',
+            'image.max' => 'Ukuran gambar maksimal 5 MB.',
+        ]);
+
+        $file = $validated['image'];
+        $dir = public_path('uploads/stage-media/'.$form->id);
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $filename = Str::uuid()->toString().'.'.$ext;
+        $file->move($dir, $filename);
+
+        return response()->json([
+            'url' => '/uploads/stage-media/'.$form->id.'/'.$filename,
+        ], 201);
     }
 
     public function reviewSubmission(Request $request, Submission $submission): RedirectResponse

@@ -31,6 +31,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/studio/{form}/versions', [FormStudioController::class, 'publishVersion'])->name('form.versions.store');
     Route::post('/studio/{form}/stages', [FormStudioController::class, 'addStage'])->name('form.stages.store');
     Route::patch('/studio/{form}/stages/{stage}', [FormStudioController::class, 'updateStage'])->name('form.stages.update');
+    Route::post('/studio/{form}/media', [FormStudioController::class, 'uploadMedia'])->name('form.media.upload');
     Route::post('/studio/{form}/short-link', [FormStudioController::class, 'generateShortLink'])->name('form.shortlink');
     Route::get('/studio/{form}/export', [FormStudioController::class, 'exportCsv'])->name('form.export');
     Route::get('/studio/{form}/export-excel', [FormStudioController::class, 'exportExcel'])->name('form.export.excel');

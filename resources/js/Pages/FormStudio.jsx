@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import FormLayout from '../Layouts/FormLayout';
+import RichStageEditor from '../Components/RichStageEditor';
 import { CheckCircle2, Download, ExternalLink, Link2, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 
 const fieldTypes = [
@@ -583,35 +584,16 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                         )}
                                     </div>
 
-                                    {/* Rich Text Content Editor */}
+                                    {/* Rich Text Content Editor (Visual WYSIWYG + Upload Gambar) */}
                                     <div className="space-y-1.5">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <label className="text-xs font-bold text-slate-800">Konten Informasi / Pengumuman (HTML / Teks Editor)</label>
-                                            <div className="flex gap-1">
-                                                {[
-                                                    ['strong', 'B'],
-                                                    ['em', 'I'],
-                                                    ['h4', 'Judul'],
-                                                    ['ul', 'List'],
-                                                    ['link', 'Link'],
-                                                ].map(([t, lbl]) => (
-                                                    <button
-                                                        key={t}
-                                                        type="button"
-                                                        onClick={() => insertHtmlTag(t)}
-                                                        className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700"
-                                                    >
-                                                        {lbl}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-                                        <textarea
-                                            rows={4}
+                                        <label className="block text-xs font-bold text-slate-800">
+                                            Konten Informasi / Pengumuman (Teks Editor &amp; Gambar)
+                                        </label>
+                                        <RichStageEditor
+                                            formId={form.id}
                                             value={stageEditor.content_html}
-                                            onChange={(e) => setStageEditor({ ...stageEditor, content_html: e.target.value })}
-                                            placeholder="Tulis panduan, jadwal wawancara, informasi lolos/tidak lolos, link grup WA, atau instruksi pembekalan..."
-                                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono"
+                                            onChange={(html) => setStageEditor({ ...stageEditor, content_html: html })}
+                                            placeholder="Tulis panduan, jadwal wawancara, informasi lolos/tidak lolos, link grup WA, atau unggah gambar poster/alur..."
                                         />
                                     </div>
 
