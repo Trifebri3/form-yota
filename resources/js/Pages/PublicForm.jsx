@@ -290,8 +290,8 @@ export default function PublicForm({
 
             <div className="space-y-3 pt-2">
                 <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/80 shadow-2xs">
-                    <span className="w-9 h-9 rounded-xl bg-emerald-50 text-[#144D29] flex items-center justify-center shrink-0 text-sm font-bold">
-                        🏛️
+                    <span className="w-9 h-9 rounded-xl bg-emerald-50 text-[#144D29] flex items-center justify-center shrink-0 text-xs font-extrabold">
+                        YT
                     </span>
                     <div className="text-xs">
                         <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Penyelenggara</p>
@@ -302,8 +302,8 @@ export default function PublicForm({
 
                 {stage && (
                     <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/80 border border-slate-200/80 shadow-2xs">
-                        <span className="w-9 h-9 rounded-xl bg-lime-100 text-[#0D381E] flex items-center justify-center shrink-0 text-sm font-bold">
-                            📋
+                        <span className="w-9 h-9 rounded-xl bg-lime-100 text-[#0D381E] flex items-center justify-center shrink-0 text-xs font-extrabold">
+                            01
                         </span>
                         <div className="text-xs">
                             <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Tahap Aktif</p>
@@ -331,7 +331,7 @@ export default function PublicForm({
                     href={trackLookupUrl}
                     className="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-white hover:bg-[#F2F7F3] border border-slate-200 hover:border-[#144D29]/40 text-xs font-bold text-[#144D29] transition"
                 >
-                    <span>📦 Sudah mengirim? Lacak status pengajuan Anda</span>
+                    <span>Sudah mengirim? Lacak status pengajuan Anda</span>
                     <span>→</span>
                 </a>
             </div>
@@ -352,7 +352,7 @@ export default function PublicForm({
                             </span>
                         </div>
                         <a href={trackLookupUrl} className="text-xs font-bold text-[#144D29] underline">
-                            📦 Lacak Status
+                            Lacak Status
                         </a>
                     </div>
                 )}
@@ -464,7 +464,7 @@ export default function PublicForm({
                                                 href={props.flash.tracking_url}
                                                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#BEF264] text-[#0D381E] text-xs font-extrabold hover:bg-white transition"
                                             >
-                                                📦 Buka Halaman Tracking &amp; Data Anda →
+                                                Buka Halaman Tracking &amp; Data Anda →
                                             </a>
                                         )}
                                     </div>
@@ -562,7 +562,7 @@ export default function PublicForm({
                                                         rel="noopener noreferrer"
                                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#144D29] border border-emerald-200 text-xs font-bold transition"
                                                     >
-                                                        <span>📄 {f.help_label || f.help_url}</span>
+                                                        <span>{f.help_label || f.help_url}</span>
                                                         <span>↗</span>
                                                     </a>
                                                 )}
@@ -734,7 +734,7 @@ export default function PublicForm({
                                                         onClick={handleExplicitSaveDraft}
                                                         className="px-4 py-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-[#144D29] text-xs sm:text-sm font-bold transition"
                                                     >
-                                                        {savingDraft ? 'Menyimpan...' : '💾 Simpan Draft'}
+                                                        {savingDraft ? 'Menyimpan...' : 'Simpan Draft'}
                                                     </button>
                                                 )}
                                             </div>

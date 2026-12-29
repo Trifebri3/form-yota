@@ -205,7 +205,7 @@ export default function TrackSubmission({
                                                                             rel="noopener noreferrer"
                                                                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-[#144D29] border border-emerald-200 text-xs font-bold shadow-2xs transition"
                                                                         >
-                                                                            <span>🔗 {res.label}</span>
+                                                                            <span>{res.label}</span>
                                                                             <span>↗</span>
                                                                         </a>
                                                                     ))}
@@ -214,7 +214,7 @@ export default function TrackSubmission({
                                                         </>
                                                     ) : (
                                                         <p className="mt-1.5 text-[11px] text-slate-400 italic">
-                                                            🔒 Konten &amp; formulir tahap ini bersifat privat (terbuka sesuai status kelolosan Anda).
+                                                            Konten &amp; formulir tahap ini bersifat privat (terbuka sesuai status kelolosan Anda).
                                                         </p>
                                                     )}
                                                 </li>

@@ -496,10 +496,10 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                         <div className="lg:col-span-6 space-y-3">
                             {(form.workflow?.stages ?? []).map((st) => {
                                 const visBadge = {
-                                    public: { label: '🌐 Umum (Semua Peserta)', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
-                                    passed_only: { label: '🔓 Privat: Khusus Lolos', cls: 'bg-emerald-50 text-[#144D29] border-emerald-200' },
-                                    rejected_only: { label: '🚫 Privat: Khusus Tidak Lolos', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-                                    specific_emails: { label: `👤 Privat: ${(st.allowed_emails ?? []).length} Email Tertentu`, cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+                                    public: { label: 'Umum (Semua Peserta)', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
+                                    passed_only: { label: 'Privat: Khusus Lolos', cls: 'bg-emerald-50 text-[#144D29] border-emerald-200' },
+                                    rejected_only: { label: 'Privat: Khusus Tidak Lolos', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+                                    specific_emails: { label: `Privat: ${(st.allowed_emails ?? []).length} Email Tertentu`, cls: 'bg-amber-50 text-amber-800 border-amber-200' },
                                 }[st.visibility ?? 'passed_only'] ?? { label: 'Privat', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
 
                                 return (
@@ -522,9 +522,9 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                         <h3 className="font-bold text-base text-slate-900">{st.name}</h3>
                                         {st.description && <p className="text-xs text-slate-500">{st.description}</p>}
                                         <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold">
-                                            {st.content_html && <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">📝 Ada Konten Teks/Info</span>}
-                                            {(st.resources_json ?? []).length > 0 && <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">🔗 {st.resources_json.length} Link/Materi</span>}
-                                            {(st.fields_json ?? []).length > 0 && <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">📋 +{st.fields_json.length} Field Form Lanjutan</span>}
+                                            {st.content_html && <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">Ada Konten Teks/Info</span>}
+                                            {(st.resources_json ?? []).length > 0 && <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">{st.resources_json.length} Link/Materi</span>}
+                                            {(st.fields_json ?? []).length > 0 && <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">+{st.fields_json.length} Field Form Lanjutan</span>}
                                         </div>
                                     </div>
                                 );
@@ -567,10 +567,10 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                             onChange={(e) => setStageEditor({ ...stageEditor, visibility: e.target.value })}
                                             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
                                         >
-                                            <option value="public">🌐 Umum — Semua peserta bisa melihat</option>
-                                            <option value="passed_only">🔓 Privat — Hanya peserta yang LOLOS ke tahap ini</option>
-                                            <option value="rejected_only">🚫 Privat — Hanya peserta yang TIDAK LOLOS (pesan evaluasi)</option>
-                                            <option value="specific_emails">👤 Privat — Hanya email/akun tertentu saja</option>
+                                            <option value="public">Umum — Semua peserta bisa melihat</option>
+                                            <option value="passed_only">Privat — Hanya peserta yang LOLOS ke tahap ini</option>
+                                            <option value="rejected_only">Privat — Hanya peserta yang TIDAK LOLOS (pesan evaluasi)</option>
+                                            <option value="specific_emails">Privat — Hanya email/akun tertentu saja</option>
                                         </select>
                                         {stageEditor.visibility === 'specific_emails' && (
                                             <textarea
@@ -761,10 +761,10 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                             </p>
                                             <div className="flex flex-wrap gap-3 mt-1.5 text-xs font-mono">
                                                 <a href={`/submissions/${sub.id}/pdf-bundle`} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-[#144D29] text-[#BEF264] font-sans font-bold hover:bg-[#0D381E]">
-                                                    📄 Unduh 1 PDF Lengkap (Tergabung)
+                                                    Unduh 1 PDF Lengkap (Tergabung)
                                                 </a>
                                                 <a href={`/track/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-[#144D29] underline font-bold self-center">
-                                                    📦 Link Tracking Paket ↗
+                                                    Link Tracking Paket ↗
                                                 </a>
                                                 {sub.status === 'stage_unlocked' && (
                                                     <a href={`/s/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-indigo-700 underline self-center">
