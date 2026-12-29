@@ -372,6 +372,40 @@ class FormStudioController extends Controller
         return back()->with('flash_success', "Konten, visibilitas & formulir untuk {$stage->name} berhasil diperbarui.");
     }
 
+    public function deleteStage(Request $request, Form $form, WorkflowStage $stage): RedirectResponse
+    {
+        abort_unless($request->user() !== null, 401);
+        abort_unless($stage->workflow && $stage->workflow->form_id === $form->id, 404);
+
+        $workflow = $stage->workflow;
+        $deletedName = $stage->name;
+
+        // Pindahkan submission yang sedang berada di tahap ini ke tahap sebelumnya (atau pertama) agar aman dari FK constraint
+        $fallbackStage = $workflow->stages()
+            ->where('id', '!=', $stage->id)
+            ->where('stage_number', '<', $stage->stage_number)
+            ->orderByDesc('stage_number')
+            ->first()
+            ?? $workflow->stages()->where('id', '!=', $stage->id)->orderBy('stage_number')->first();
+
+        Submission::where('current_stage_id', $stage->id)->update([
+            'current_stage_id' => $fallbackStage?->id,
+        ]);
+
+        $stage->delete();
+
+        // Urutkan ulang nomor tahap (1, 2, 3, ...) secara rapi
+        $remaining = $workflow->stages()->orderBy('stage_number')->get();
+        foreach ($remaining as $index => $remStage) {
+            $newNum = $index + 1;
+            if ((int) $remStage->stage_number !== $newNum) {
+                $remStage->update(['stage_number' => $newNum]);
+            }
+        }
+
+        return back()->with('flash_success', "Tahap \"{$deletedName}\" berhasil dihapus.");
+    }
+
     public function uploadMedia(Request $request, Form $form): JsonResponse
     {
         abort_unless($request->user() !== null, 401);

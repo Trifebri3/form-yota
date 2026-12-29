@@ -98,6 +98,16 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
         });
     };
 
+    const deleteStage = (st, e) => {
+        if (e) e.stopPropagation();
+        if (!st) return;
+        const ok = window.confirm(`Hapus Tahap 0${st.stage_number} (${st.name})? Tindakan ini tidak dapat dibatalkan.`);
+        if (!ok) return;
+        router.delete(`/studio/${form.id}/stages/${st.id}`, {
+            preserveScroll: true,
+        });
+    };
+
     const settingsForm = useForm({
         title: form.title ?? '',
         description: form.description ?? '',
@@ -273,11 +283,13 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                             const formCount = st.stage_number === 1 ? fields.length : (st.fields_json ?? []).length;
 
                                             return (
-                                                <button
+                                                <div
                                                     key={st.id}
-                                                    type="button"
                                                     onClick={() => openStageEditor(st)}
-                                                    className={`w-full text-left rounded-2xl p-4 border transition space-y-2 ${
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openStageEditor(st); }}
+                                                    className={`w-full text-left rounded-2xl p-4 border transition space-y-2 cursor-pointer ${
                                                         isSelected
                                                             ? 'bg-[#F5FAF6] border-[#144D29] ring-2 ring-[#144D29]/15 shadow-xs'
                                                             : 'bg-white border-slate-200 hover:border-emerald-300'
@@ -285,9 +297,19 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                                 >
                                                     <div className="flex items-center justify-between gap-2">
                                                         <span className="text-[11px] font-extrabold text-[#144D29]">TAHAP 0{st.stage_number}</span>
-                                                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${visBadge.cls}`}>
-                                                            {visBadge.label}
-                                                        </span>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${visBadge.cls}`}>
+                                                                {visBadge.label}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => deleteStage(st, e)}
+                                                                title={`Hapus Tahap 0${st.stage_number}`}
+                                                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                     <p className="font-bold text-sm text-slate-900 leading-snug">{st.name}</p>
                                                     {st.description && <p className="text-[11px] text-slate-500 line-clamp-2">{st.description}</p>}
@@ -313,7 +335,7 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                                             </span>
                                                         )}
                                                     </div>
-                                                </button>
+                                                </div>
                                             );
                                         })}
                                     </div>
