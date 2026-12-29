@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\FormSubmissionNotificationMail;
+use App\Jobs\SendFormNotificationEmailJob;
 use App\Models\Form;
 use App\Models\FormTemplate;
 use App\Models\FormVersion;
@@ -12,6 +12,7 @@ use App\Models\SubmissionReview;
 use App\Models\Workflow;
 use App\Models\WorkflowStage;
 use App\Services\ExcelExportService;
+use App\Services\FileCompressionService;
 use App\Services\SubmissionPdfBundleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -233,8 +234,13 @@ class FormStudioController extends Controller
             $bannerUrl = null;
         }
         if ($request->hasFile('banner_file') && $request->file('banner_file')->isValid()) {
-            $stored = $request->file('banner_file')->store('form-banners', 'public');
-            $bannerUrl = asset('storage/'.$stored);
+            $bannerUrl = app(FileCompressionService::class)->storeCompressed(
+                $request->file('banner_file'),
+                'form-banners',
+                false,
+                1600,
+                82
+            );
         }
 
         $settings = array_merge($currentSettings, [
@@ -419,18 +425,16 @@ class FormStudioController extends Controller
             'image.max' => 'Ukuran gambar maksimal 5 MB.',
         ]);
 
-        $file = $validated['image'];
-        $dir = public_path('uploads/stage-media/'.$form->id);
-        if (! is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $filename = Str::uuid()->toString().'.'.$ext;
-        $file->move($dir, $filename);
+        $url = app(FileCompressionService::class)->storeCompressed(
+            $validated['image'],
+            'uploads/stage-media/'.$form->id,
+            true,
+            1400,
+            80
+        );
 
         return response()->json([
-            'url' => '/uploads/stage-media/'.$form->id.'/'.$filename,
+            'url' => $url,
         ], 201);
     }
 
@@ -477,52 +481,40 @@ class FormStudioController extends Controller
                     'token' => $submission->access_token,
                 ]);
 
-                try {
-                    $submission->load('form');
-                    Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
-                        submission: $submission,
-                        eventType: 'stage_advanced',
-                        stageName: $nextStage->name,
-                        notes: $validated['notes'] ?? null,
-                        trackingUrl: $trackingUrl,
-                        continuationUrl: $continuationUrl,
-                    ));
-                } catch (Throwable) {
-                }
+                SendFormNotificationEmailJob::dispatchReliable(
+                    submission: $submission,
+                    eventType: 'stage_advanced',
+                    stageName: $nextStage->name,
+                    notes: $validated['notes'] ?? null,
+                    trackingUrl: $trackingUrl,
+                    continuationUrl: $continuationUrl,
+                );
 
-                return back()->with('flash_success', "{$submission->submission_code} lolos ke Tahap {$nextStage->stage_number}: {$nextStage->name}. Email notifikasi & link tracking otomatis terkirim.");
+                return back()->with('flash_success', "{$submission->submission_code} lolos ke Tahap {$nextStage->stage_number}: {$nextStage->name}. Email notifikasi & link tracking telah masuk antrian kirim.");
             }
 
             $submission->update(['status' => 'completed']);
 
-            try {
-                $submission->load('form');
-                Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
-                    submission: $submission,
-                    eventType: 'completed',
-                    stageName: $currentStage?->name,
-                    notes: $validated['notes'] ?? null,
-                    trackingUrl: $trackingUrl,
-                ));
-            } catch (Throwable) {
-            }
+            SendFormNotificationEmailJob::dispatchReliable(
+                submission: $submission,
+                eventType: 'completed',
+                stageName: $currentStage?->name,
+                notes: $validated['notes'] ?? null,
+                trackingUrl: $trackingUrl,
+            );
 
-            return back()->with('flash_success', "{$submission->submission_code} disetujui, seluruh tahap selesai & email konfirmasi terkirim!");
+            return back()->with('flash_success', "{$submission->submission_code} disetujui, seluruh tahap selesai & email konfirmasi masuk antrian kirim.");
         }
 
         $submission->update(['status' => $validated['decision'] === 'rejected' ? 'rejected' : 'under_review']);
 
         if ($validated['decision'] === 'rejected') {
-            try {
-                $submission->load('form');
-                Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
-                    submission: $submission,
-                    eventType: 'rejected',
-                    notes: $validated['notes'] ?? null,
-                    trackingUrl: $trackingUrl,
-                ));
-            } catch (Throwable) {
-            }
+            SendFormNotificationEmailJob::dispatchReliable(
+                submission: $submission,
+                eventType: 'rejected',
+                notes: $validated['notes'] ?? null,
+                trackingUrl: $trackingUrl,
+            );
         }
 
         return back()->with('flash_success', "Keputusan {$validated['decision']} untuk {$submission->submission_code} tersimpan.");

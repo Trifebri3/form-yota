@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\FormSubmissionNotificationMail;
+use App\Jobs\SendFormNotificationEmailJob;
 use App\Models\Form;
 use App\Models\FormDraft;
 use App\Models\FormView;
 use App\Models\Submission;
 use App\Models\SubmissionResponse;
+use App\Services\FileCompressionService;
 use App\Services\SubmissionPdfBundleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -163,12 +164,15 @@ class PublicFormController extends Controller
             }
         }
 
-        // Simpan file upload (jika ada field bertipe file)
+        // Simpan & kompres otomatis setiap file unggahan (gambar via GD tanpa EXIF, PDF via Ghostscript)
+        $compressor = app(FileCompressionService::class);
         $processedAnswers = $validated['answers'];
         foreach ($request->file('answers', []) as $fieldKey => $uploadedFile) {
             if ($uploadedFile && $uploadedFile->isValid()) {
-                $storedPath = $uploadedFile->store('form-uploads/'.$form->slug, 'public');
-                $processedAnswers[$fieldKey] = asset('storage/'.$storedPath);
+                $processedAnswers[$fieldKey] = $compressor->storeCompressed(
+                    $uploadedFile,
+                    'form-uploads/'.$form->slug
+                );
             }
         }
 
@@ -214,20 +218,15 @@ class PublicFormController extends Controller
             'token' => $submission->access_token,
         ]);
 
-        // Otomatis kirim salinan jawaban + tautan tracking pribadi ke email pengisi
+        // Otomatis masukkan salinan jawaban + tautan tracking pribadi ke antrian email (5x retry otomatis)
         if ($form->getSetting('send_email_copy', true)) {
-            try {
-                $submission->load('form');
-                Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
-                    submission: $submission,
-                    eventType: 'submitted',
-                    answers: $processedAnswers,
-                    stageName: $firstStage?->name,
-                    trackingUrl: $trackingUrl,
-                ));
-            } catch (Throwable) {
-                // Non-blocking: submission tetap tersimpan aman meskipun SMTP belum dikonfigurasi
-            }
+            SendFormNotificationEmailJob::dispatchReliable(
+                submission: $submission,
+                eventType: 'submitted',
+                answers: $processedAnswers,
+                stageName: $firstStage?->name,
+                trackingUrl: $trackingUrl,
+            );
         }
 
         return back()
@@ -275,11 +274,14 @@ class PublicFormController extends Controller
             'answers' => ['required', 'array'],
         ]);
 
+        $compressor = app(FileCompressionService::class);
         $processedAnswers = $validated['answers'];
         foreach ($request->file('answers', []) as $fieldKey => $uploadedFile) {
             if ($uploadedFile && $uploadedFile->isValid()) {
-                $storedPath = $uploadedFile->store('form-uploads/'.($submission->form?->slug ?? 'general'), 'public');
-                $processedAnswers[$fieldKey] = asset('storage/'.$storedPath);
+                $processedAnswers[$fieldKey] = $compressor->storeCompressed(
+                    $uploadedFile,
+                    'form-uploads/'.($submission->form?->slug ?? 'general')
+                );
             }
         }
 
@@ -297,16 +299,13 @@ class PublicFormController extends Controller
             'token' => $submission->access_token,
         ]);
 
-        try {
-            Mail::to($submission->submitter_email)->send(new FormSubmissionNotificationMail(
-                submission: $submission,
-                eventType: 'submitted',
-                answers: $processedAnswers,
-                stageName: $submission->currentStage?->name,
-                trackingUrl: $trackingUrl,
-            ));
-        } catch (Throwable) {
-        }
+        SendFormNotificationEmailJob::dispatchReliable(
+            submission: $submission,
+            eventType: 'submitted',
+            answers: $processedAnswers,
+            stageName: $submission->currentStage?->name,
+            trackingUrl: $trackingUrl,
+        );
 
         return redirect($trackingUrl)
             ->with('flash_success', 'Jawaban tahap lanjutan berhasil dikirim! Status Anda kembali dalam peninjauan.');

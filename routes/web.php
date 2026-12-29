@@ -13,13 +13,13 @@ Route::post('/auth/demo-login', [FormSsoController::class, 'demoLogin'])->name('
 
 // Public Form, Multi-Stage Continuation, Silent/Explicit Drafts & Package-Style Tracking
 Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('form.public.show');
-Route::post('/f/{slug}', [PublicFormController::class, 'submit'])->name('form.public.submit');
-Route::post('/f/{slug}/draft', [PublicFormController::class, 'saveDraft'])->name('form.public.draft');
+Route::post('/f/{slug}', [PublicFormController::class, 'submit'])->middleware('throttle:15,1')->name('form.public.submit');
+Route::post('/f/{slug}/draft', [PublicFormController::class, 'saveDraft'])->middleware('throttle:30,1')->name('form.public.draft');
 Route::get('/s/{submissionCode}/{token}', [PublicFormController::class, 'showContinuation'])->name('form.continuation.show');
-Route::post('/s/{submissionCode}/{token}', [PublicFormController::class, 'submitContinuation'])->name('form.continuation.submit');
-Route::match(['get', 'post'], '/track', [PublicFormController::class, 'trackLookup'])->name('form.track.lookup');
+Route::post('/s/{submissionCode}/{token}', [PublicFormController::class, 'submitContinuation'])->middleware('throttle:15,1')->name('form.continuation.submit');
+Route::match(['get', 'post'], '/track', [PublicFormController::class, 'trackLookup'])->middleware('throttle:30,1')->name('form.track.lookup');
 Route::get('/track/{submissionCode}/{token}', [PublicFormController::class, 'track'])->name('form.track.show');
-Route::delete('/track/{submissionCode}/{token}', [PublicFormController::class, 'destroySelf'])->name('form.track.destroy');
+Route::delete('/track/{submissionCode}/{token}', [PublicFormController::class, 'destroySelf'])->middleware('throttle:10,1')->name('form.track.destroy');
 
 // Internal Form Studio & Workflow Management
 Route::get('/', [FormStudioController::class, 'dashboard'])->name('form.dashboard');
