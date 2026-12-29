@@ -27,6 +27,7 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
             : { submitter_name: name, submitter_email: email, answers };
 
         router.post(url, payload, {
+            forceFormData: true,
             onFinish: () => setSubmitting(false),
         });
     };
@@ -95,11 +96,26 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
                             <label className="block text-xs font-bold text-slate-800">
                                 {f.label} {f.required && <span className="text-rose-600">*</span>}
                             </label>
+                            {f.description && (
+                                <p className="text-[11px] text-slate-500 leading-relaxed">{f.description}</p>
+                            )}
+                            {f.help_url && (
+                                <a
+                                    href={f.help_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#144D29] border border-emerald-200 text-xs font-bold transition"
+                                >
+                                    <span>📄 {f.help_label || f.help_url}</span>
+                                    <span>↗</span>
+                                </a>
+                            )}
 
                             {f.type === 'long_text' ? (
                                 <textarea
                                     rows={3}
                                     required={f.required}
+                                    placeholder={f.placeholder || ''}
                                     value={answers[f.key] ?? ''}
                                     onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value })}
                                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
@@ -116,6 +132,14 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
                                         <option key={opt} value={opt}>{opt}</option>
                                     ))}
                                 </select>
+                            ) : f.type === 'file' ? (
+                                <input
+                                    type="file"
+                                    required={f.required}
+                                    accept={f.accept || '.pdf,.doc,.docx,.jpg,.jpeg,.png'}
+                                    onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.files?.[0] ?? null })}
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#144D29] file:text-white file:font-semibold"
+                                />
                             ) : f.type === 'agreement' ? (
                                 <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
                                     <input
@@ -130,6 +154,7 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
                                 <input
                                     type={f.type === 'number' || f.type === 'rating' ? 'number' : f.type === 'date' ? 'date' : 'text'}
                                     required={f.required}
+                                    placeholder={f.placeholder || ''}
                                     value={answers[f.key] ?? ''}
                                     onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value })}
                                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"

@@ -115,5 +115,7 @@ class DatabaseSeeder extends Seeder
                 ]);
             }
         }
+
+        $this->call(InternshipAdministrationFormSeeder::class);
     }
 }

@@ -40,6 +40,15 @@ class PublicFormController extends Controller
             'answers' => ['required', 'array'],
         ]);
 
+        // Simpan file upload (jika ada field bertipe file seperti Surat Permohonan, CV, Motivation Letter)
+        $processedAnswers = $validated['answers'];
+        foreach ($request->file('answers', []) as $fieldKey => $uploadedFile) {
+            if ($uploadedFile && $uploadedFile->isValid()) {
+                $storedPath = $uploadedFile->store('form-uploads/' . $form->slug, 'public');
+                $processedAnswers[$fieldKey] = asset('storage/' . $storedPath);
+            }
+        }
+
         $workflow = $form->workflow;
         $firstStage = $workflow?->stages->first();
         $prefix = $workflow?->code_prefix ?: 'SIYOTA-FORM-'.now()->year;
@@ -62,7 +71,7 @@ class PublicFormController extends Controller
         SubmissionResponse::create([
             'submission_id' => $submission->id,
             'stage_id' => $firstStage?->id,
-            'answers_json' => $validated['answers'],
+            'answers_json' => $processedAnswers,
             'submitted_at' => now(),
         ]);
 
