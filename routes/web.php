@@ -26,6 +26,7 @@ Route::get('/', [FormStudioController::class, 'dashboard'])->name('form.dashboar
 
 Route::middleware('auth')->group(function (): void {
     Route::post('/forms', [FormStudioController::class, 'createFromTemplate'])->name('form.store');
+    Route::delete('/forms/{form}', [FormStudioController::class, 'destroyForm'])->name('form.destroy');
     Route::get('/studio/{form}', [FormStudioController::class, 'studio'])->name('form.studio');
     Route::patch('/studio/{form}/settings', [FormStudioController::class, 'updateSettings'])->name('form.settings.update');
     Route::post('/studio/{form}/versions', [FormStudioController::class, 'publishVersion'])->name('form.versions.store');

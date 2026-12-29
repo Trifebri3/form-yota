@@ -1,7 +1,7 @@
 import React from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import FormLayout from '../Layouts/FormLayout';
-import { ExternalLink, Layers, Plus, Sparkles } from 'lucide-react';
+import { ExternalLink, Layers, Plus, Sparkles, Trash2 } from 'lucide-react';
 
 export default function Dashboard({ forms = [], templates = [], stats = {} }) {
     const { props } = usePage();
@@ -124,6 +124,18 @@ export default function Dashboard({ forms = [], templates = [], stats = {} }) {
                                 <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                                     <span className="text-xs font-bold text-slate-700">{f.submissions_count} Submission</span>
                                     <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (window.confirm(`Hapus formulir "${f.title}" beserta seluruh tahapan dan datanya? Tindakan ini tidak dapat dibatalkan.`)) {
+                                                    router.delete(`/forms/${f.id}`, { preserveScroll: true });
+                                                }
+                                            }}
+                                            title="Hapus formulir"
+                                            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
                                         <a href={`/f/${f.slug}`} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1">
                                             Form Publik <ExternalLink className="w-3.5 h-3.5" />
                                         </a>

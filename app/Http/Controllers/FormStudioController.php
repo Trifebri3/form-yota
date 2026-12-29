@@ -412,6 +412,17 @@ class FormStudioController extends Controller
         return back()->with('flash_success', "Tahap \"{$deletedName}\" berhasil dihapus.");
     }
 
+    public function destroyForm(Request $request, Form $form): RedirectResponse
+    {
+        abort_unless($request->user() !== null, 401);
+
+        $title = $form->title;
+        $form->delete();
+
+        return redirect()->route('form.dashboard')
+            ->with('flash_success', "Formulir \"{$title}\" berhasil dihapus.");
+    }
+
     public function uploadMedia(Request $request, Form $form): JsonResponse
     {
         abort_unless($request->user() !== null, 401);
