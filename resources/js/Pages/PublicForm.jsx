@@ -92,10 +92,33 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
                     )}
 
                     {fields.filter(isFieldVisible).map((f) => (
+                        f.type === 'section' ? (
+                            <div key={f.key} className="pt-4 pb-1 border-t border-slate-200 first:border-t-0 first:pt-0 space-y-1.5">
+                                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#144D29]">
+                                    {f.label}
+                                </h2>
+                                {f.description && (
+                                    <p className="text-xs text-slate-500 leading-relaxed">{f.description}</p>
+                                )}
+                                {f.help_url && (
+                                    <a
+                                        href={f.help_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#144D29] border border-emerald-200 text-xs font-bold transition"
+                                    >
+                                        <span>{f.help_label || f.help_url}</span>
+                                        <span>↗</span>
+                                    </a>
+                                )}
+                            </div>
+                        ) : (
                         <div key={f.key} className="space-y-1.5">
-                            <label className="block text-xs font-bold text-slate-800">
-                                {f.label} {f.required && <span className="text-rose-600">*</span>}
-                            </label>
+                            {f.type !== 'agreement' && (
+                                <label className="block text-xs font-bold text-slate-800">
+                                    {f.label} {f.required && <span className="text-rose-600">*</span>}
+                                </label>
+                            )}
                             {f.description && (
                                 <p className="text-[11px] text-slate-500 leading-relaxed">{f.description}</p>
                             )}
@@ -120,6 +143,22 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
                                     onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value })}
                                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
                                 />
+                            ) : f.type === 'radio' ? (
+                                <div className="space-y-2 pt-0.5">
+                                    {(f.options ?? []).map((opt) => (
+                                        <label key={opt} className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 cursor-pointer p-2.5 rounded-xl border border-slate-200/80 hover:border-[#144D29]/40 bg-slate-50/50">
+                                            <input
+                                                type="radio"
+                                                name={`radio_${f.key}`}
+                                                required={f.required}
+                                                checked={answers[f.key] === opt}
+                                                onChange={() => setAnswers({ ...answers, [f.key]: opt })}
+                                                className="accent-[#144D29]"
+                                            />
+                                            <span>{opt}</span>
+                                        </label>
+                                    ))}
+                                </div>
                             ) : f.type === 'dropdown' ? (
                                 <select
                                     required={f.required}
@@ -141,14 +180,18 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
                                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#144D29] file:text-white file:font-semibold"
                                 />
                             ) : f.type === 'agreement' ? (
-                                <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer">
+                                <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70">
                                     <input
                                         type="checkbox"
                                         required={f.required}
                                         checked={Boolean(answers[f.key])}
                                         onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.checked })}
+                                        className="mt-0.5 accent-[#144D29]"
                                     />
-                                    <span>Ya, saya menyetujui pernyataan ini.</span>
+                                    <span>
+                                        {f.checkbox_text || f.label || 'Ya, saya menyetujui pernyataan ini.'}
+                                        {f.required && <span className="text-rose-600 ml-1">*</span>}
+                                    </span>
                                 </label>
                             ) : (
                                 <input
@@ -161,6 +204,7 @@ export default function PublicForm({ mode = 'initial', form, version, stage, sub
                                 />
                             )}
                         </div>
+                        )
                     ))}
 
                     <button
