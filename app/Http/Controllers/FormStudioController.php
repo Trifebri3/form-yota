@@ -326,6 +326,51 @@ class FormStudioController extends Controller
         return back()->with('flash_success', "Tahap {$nextNum} ({$validated['name']}) ditambahkan ke workflow.");
     }
 
+    public function updateStage(Request $request, Form $form, WorkflowStage $stage): RedirectResponse
+    {
+        abort_unless($request->user() !== null, 401);
+        abort_unless($stage->workflow && $stage->workflow->form_id === $form->id, 404);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'content_html' => ['nullable', 'string', 'max:20000'],
+            'visibility' => ['required', 'in:public,passed_only,rejected_only,specific_emails'],
+            'allowed_emails_text' => ['nullable', 'string', 'max:4000'],
+            'resources' => ['nullable', 'array'],
+            'resources.*.label' => ['required_with:resources.*.url', 'string', 'max:120'],
+            'resources.*.url' => ['required_with:resources.*.label', 'string', 'max:500'],
+            'fields' => ['nullable', 'array'],
+        ]);
+
+        $allowedEmails = [];
+        if (! empty($validated['allowed_emails_text'])) {
+            $allowedEmails = collect(preg_split('/[\s,;]+/', $validated['allowed_emails_text']))
+                ->map(fn ($e) => strtolower(trim((string) $e)))
+                ->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        $resources = collect($validated['resources'] ?? [])
+            ->filter(fn ($r) => ! empty($r['label']) && ! empty($r['url']))
+            ->values()
+            ->all();
+
+        $stage->update([
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'content_html' => $validated['content_html'] ?? null,
+            'visibility' => $validated['visibility'],
+            'allowed_emails' => $allowedEmails,
+            'resources_json' => $resources,
+            'fields_json' => $validated['fields'] ?? ($stage->fields_json ?? []),
+        ]);
+
+        return back()->with('flash_success', "Konten, visibilitas & formulir untuk {$stage->name} berhasil diperbarui.");
+    }
+
     public function reviewSubmission(Request $request, Submission $submission): RedirectResponse
     {
         $user = $request->user();

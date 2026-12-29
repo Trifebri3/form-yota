@@ -340,12 +340,18 @@ class PublicFormController extends Controller
                 $state = $submission->status === 'rejected' ? 'rejected' : 'current';
             }
 
+            $canViewContent = $stage->isVisibleTo($submission);
+
             return [
                 'id' => $stage->id,
                 'stage_number' => $stage->stage_number,
                 'name' => $stage->name,
                 'description' => $stage->description,
-                'has_fields' => ! empty($stage->fields_json),
+                'visibility' => $stage->visibility ?: 'passed_only',
+                'can_view_content' => $canViewContent,
+                'content_html' => $canViewContent ? $stage->content_html : null,
+                'resources' => $canViewContent ? ($stage->resources_json ?? []) : [],
+                'has_fields' => $canViewContent && ! empty($stage->fields_json),
                 'state' => $state,
             ];
         })->values();

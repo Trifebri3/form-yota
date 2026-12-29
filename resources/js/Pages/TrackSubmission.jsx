@@ -187,6 +187,36 @@ export default function TrackSubmission({
                                                     {step.description && (
                                                         <p className="text-xs text-slate-500 mt-0.5">{step.description}</p>
                                                     )}
+                                                    {step.can_view_content ? (
+                                                        <>
+                                                            {step.content_html && (
+                                                                <div
+                                                                    className="mt-2.5 p-3.5 rounded-2xl bg-[#F6FAF7] border border-emerald-100 text-xs text-slate-700 leading-relaxed prose prose-sm max-w-none"
+                                                                    dangerouslySetInnerHTML={{ __html: step.content_html }}
+                                                                />
+                                                            )}
+                                                            {(step.resources ?? []).length > 0 && (
+                                                                <div className="mt-2 flex flex-wrap gap-2">
+                                                                    {step.resources.map((res, rIdx) => (
+                                                                        <a
+                                                                            key={rIdx}
+                                                                            href={res.url}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-[#144D29] border border-emerald-200 text-xs font-bold shadow-2xs transition"
+                                                                        >
+                                                                            <span>🔗 {res.label}</span>
+                                                                            <span>↗</span>
+                                                                        </a>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <p className="mt-1.5 text-[11px] text-slate-400 italic">
+                                                            🔒 Konten &amp; formulir tahap ini bersifat privat (terbuka sesuai status kelolosan Anda).
+                                                        </p>
+                                                    )}
                                                 </li>
                                             );
                                         })}
