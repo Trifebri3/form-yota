@@ -78,7 +78,7 @@ class PublicFormController extends Controller
             'availability' => $form->availabilityStatus(),
             'trackLookupUrl' => route('form.track.lookup'),
             'initialDraft' => $initialDraft,
-        ]);
+        ])->withViewData('ogMeta', $this->buildOgMeta($form));
     }
 
     /**
@@ -266,7 +266,7 @@ class PublicFormController extends Controller
                 'submissionCode' => $submission->submission_code,
                 'token' => $submission->access_token,
             ]),
-        ]);
+        ])->withViewData('ogMeta', $this->buildOgMeta($submission->form));
     }
 
     public function submitContinuation(Request $request, string $submissionCode, string $token): RedirectResponse
@@ -457,6 +457,31 @@ class PublicFormController extends Controller
 
         return redirect()->route('form.track.lookup')
             ->with('flash_success', "Data pengajuan {$code} telah dihapus dari akses Anda dan tidak lagi menerima email notifikasi.");
+    }
+
+    private function buildOgMeta(?Form $form): array
+    {
+        if (! $form) {
+            return [];
+        }
+
+        $banner = trim((string) $form->getSetting('banner_url', ''));
+        if ($banner !== '') {
+            $image = str_starts_with($banner, 'http://') || str_starts_with($banner, 'https://')
+                ? $banner
+                : url($banner);
+        } else {
+            $image = url('/og-share.jpg');
+        }
+
+        $desc = trim((string) preg_replace('/\s+/', ' ', (string) ($form->description ?? '')));
+
+        return [
+            'title' => $form->title.' — SIYOTA FORM',
+            'description' => $desc !== '' ? Str::limit($desc, 180) : 'Formulir resmi Yayasan Yota Wujudkan Asa (Yota Adiwidya Center).',
+            'image' => $image,
+            'url' => url()->current(),
+        ];
     }
 
     /**

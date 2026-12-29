@@ -361,13 +361,14 @@ export default function PublicForm({
                 )}
 
                 <div className={showSidebarInfo ? 'grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start' : 'space-y-6'}>
+                    {/* Desktop Sidebar Kiri (hanya tampil di layar laptop/desktop >= lg) */}
                     {showSidebarInfo && (
-                        <div className="order-2 lg:order-1 lg:col-span-5">
+                        <div className="hidden lg:block lg:col-span-5">
                             {InfoPanel}
                         </div>
                     )}
 
-                    <div className={showSidebarInfo ? 'order-1 lg:order-2 lg:col-span-7' : ''}>
+                    <div className={showSidebarInfo ? 'lg:col-span-7' : ''}>
                         <div className="rounded-3xl bg-white border border-slate-200/80 shadow-sm overflow-hidden">
                             {settings.banner_url && (
                                 <div className={showSidebarInfo ? 'lg:hidden w-full bg-[#0D381E]' : 'w-full bg-[#0D381E]'}>
@@ -828,20 +829,55 @@ export default function PublicForm({
                             </div>
                         </div>
 
-                        <footer className="mt-6 text-center text-[11px] text-slate-500 space-y-1.5">
-                            <p>Data Anda dilindungi sesuai <strong>UU Pelindungan Data Pribadi (UU No. 27 Tahun 2022)</strong>.</p>
-                            <p className="flex flex-wrap items-center justify-center gap-3">
-                                <span>&copy; {new Date().getFullYear()} {organizerName}</span>
-                                <span>·</span>
-                                <a href="https://siyota.or.id/kebijakan-privasi" target="_blank" rel="noreferrer" className="hover:text-[#144D29] underline">Kebijakan Privasi</a>
-                                <span>·</span>
-                                <a href="https://siyota.or.id/syarat-ketentuan" target="_blank" rel="noreferrer" className="hover:text-[#144D29] underline">Ketentuan Penggunaan</a>
-                                <span>·</span>
-                                <a href="https://siyota.or.id" target="_blank" rel="noreferrer" className="hover:text-[#144D29] underline">siyota.or.id</a>
-                            </p>
-                        </footer>
+                        {/* Info Ringkas Khusus HP (hanya deskripsi, penyelenggara & tahap — TANPA duplikat logo/banner/judul) */}
+                        {showSidebarInfo && (
+                            <div className="lg:hidden mt-6 space-y-3">
+                                {form.description && (
+                                    <div className="rounded-2xl bg-white/90 border border-slate-200/80 p-4 space-y-1.5">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Informasi Formulir</p>
+                                        <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{form.description}</p>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/90 border border-slate-200/80">
+                                        <span className="w-8 h-8 rounded-xl bg-emerald-50 text-[#144D29] flex items-center justify-center shrink-0 text-[11px] font-extrabold">
+                                            YT
+                                        </span>
+                                        <div className="text-xs">
+                                            <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Penyelenggara</p>
+                                            <p className="font-bold text-slate-800 mt-0.5">{organizerName}</p>
+                                            {form.project_scope && <p className="text-slate-500">{form.project_scope}</p>}
+                                        </div>
+                                    </div>
+                                    {stage && (
+                                        <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/90 border border-slate-200/80">
+                                            <span className="w-8 h-8 rounded-xl bg-lime-100 text-[#0D381E] flex items-center justify-center shrink-0 text-[11px] font-extrabold">
+                                                0{stage.stage_number ?? 1}
+                                            </span>
+                                            <div className="text-xs">
+                                                <p className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Tahap Aktif</p>
+                                                <p className="font-bold text-[#144D29] mt-0.5">{stage.name}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
+
+                <footer className="mt-8 text-center text-[11px] text-slate-500 space-y-1.5">
+                    <p>Data Anda dilindungi sesuai <strong>UU Pelindungan Data Pribadi (UU No. 27 Tahun 2022)</strong>.</p>
+                    <p className="flex flex-wrap items-center justify-center gap-3">
+                        <span>&copy; {new Date().getFullYear()} {organizerName}</span>
+                        <span>·</span>
+                        <a href="https://siyota.or.id/kebijakan-privasi" target="_blank" rel="noreferrer" className="hover:text-[#144D29] underline">Kebijakan Privasi</a>
+                        <span>·</span>
+                        <a href="https://siyota.or.id/syarat-ketentuan" target="_blank" rel="noreferrer" className="hover:text-[#144D29] underline">Ketentuan Penggunaan</a>
+                        <span>·</span>
+                        <a href="https://siyota.or.id" target="_blank" rel="noreferrer" className="hover:text-[#144D29] underline">siyota.or.id</a>
+                    </p>
+                </footer>
             </div>
         </div>
     );
