@@ -273,6 +273,11 @@ export default function PublicForm({
             </div>
 
             <div className="space-y-3">
+                {settings.banner_url && (
+                    <div className="rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-[#0D381E]">
+                        <img src={settings.banner_url} alt={form.title} className="w-full aspect-[16/9] object-cover" />
+                    </div>
+                )}
                 <h1 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold text-[#0D381E] tracking-tight leading-[1.18]">
                     {form.title}
                 </h1>
@@ -361,6 +366,11 @@ export default function PublicForm({
 
                     <div className={showSidebarInfo ? 'order-1 lg:order-2 lg:col-span-7' : ''}>
                         <div className="rounded-3xl bg-white border border-slate-200/80 shadow-sm overflow-hidden">
+                            {settings.banner_url && (
+                                <div className={showSidebarInfo ? 'lg:hidden w-full bg-[#0D381E]' : 'w-full bg-[#0D381E]'}>
+                                    <img src={settings.banner_url} alt={form.title} className="w-full aspect-[16/9] object-cover" />
+                                </div>
+                            )}
                             <div className="h-1.5 bg-gradient-to-r from-[#0D381E] via-[#144D29] to-[#BEF264]" />
 
                             <div className="p-5 sm:p-8 space-y-5">

@@ -165,15 +165,29 @@ class FormStudioController extends Controller
             'show_sidebar_info' => ['boolean'],
             'send_email_copy' => ['boolean'],
             'contact_info' => ['nullable', 'string', 'max:250'],
+            'banner_file' => ['nullable', 'image', 'max:6144'],
+            'remove_banner' => ['nullable', 'boolean'],
         ]);
 
-        $settings = array_merge(is_array($form->settings_json) ? $form->settings_json : [], [
+        $currentSettings = is_array($form->settings_json) ? $form->settings_json : [];
+        $bannerUrl = $currentSettings['banner_url'] ?? null;
+
+        if ($request->boolean('remove_banner')) {
+            $bannerUrl = null;
+        }
+        if ($request->hasFile('banner_file') && $request->file('banner_file')->isValid()) {
+            $stored = $request->file('banner_file')->store('form-banners', 'public');
+            $bannerUrl = asset('storage/'.$stored);
+        }
+
+        $settings = array_merge($currentSettings, [
             'max_submissions' => $validated['max_submissions'] ?? null,
             'closes_at' => $validated['closes_at'] ?? null,
             'limit_one_per_email' => (bool) ($validated['limit_one_per_email'] ?? false),
             'show_sidebar_info' => (bool) ($validated['show_sidebar_info'] ?? true),
             'send_email_copy' => (bool) ($validated['send_email_copy'] ?? true),
             'contact_info' => $validated['contact_info'] ?? null,
+            'banner_url' => $bannerUrl,
         ]);
 
         $form->update([

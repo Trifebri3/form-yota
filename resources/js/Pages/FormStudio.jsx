@@ -51,6 +51,8 @@ export default function FormStudio({ form, publicUrl }) {
         show_sidebar_info: settings.show_sidebar_info !== false,
         send_email_copy: settings.send_email_copy !== false,
         contact_info: settings.contact_info ?? '',
+        banner_file: null,
+        remove_banner: false,
     });
 
     const saveFieldToDraft = () => {
@@ -106,7 +108,13 @@ export default function FormStudio({ form, publicUrl }) {
 
     const saveSettings = (e) => {
         e.preventDefault();
-        settingsForm.patch(`/studio/${form.id}/settings`, { preserveScroll: true });
+        router.post(`/studio/${form.id}/settings`, {
+            _method: 'PATCH',
+            ...settingsForm.data,
+        }, {
+            forceFormData: true,
+            preserveScroll: true,
+        });
     };
 
     const review = (submissionId, decision) => {
@@ -371,6 +379,29 @@ export default function FormStudio({ form, publicUrl }) {
                                     onChange={(e) => settingsForm.setData('contact_info', e.target.value)}
                                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
                                 />
+                            </div>
+                            <div className="sm:col-span-2 space-y-2 pt-2 border-t border-slate-100">
+                                <label className="block text-xs font-bold text-slate-700">Banner Header Formulir (Opsional · Rasio 16:9)</label>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => settingsForm.setData('banner_file', e.target.files?.[0] ?? null)}
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#144D29] file:text-white file:font-semibold"
+                                />
+                                {settings.banner_url && (
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+                                        <img src={settings.banner_url} alt="Banner Formulir" className="w-48 aspect-[16/9] object-cover rounded-xl border border-slate-200" />
+                                        <label className="flex items-center gap-2 text-xs text-rose-700 font-semibold cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={settingsForm.data.remove_banner}
+                                                onChange={(e) => settingsForm.setData('remove_banner', e.target.checked)}
+                                                className="accent-rose-600"
+                                            />
+                                            <span>Hapus banner saat simpan</span>
+                                        </label>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

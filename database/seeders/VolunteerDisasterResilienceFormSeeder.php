@@ -36,6 +36,13 @@ class VolunteerDisasterResilienceFormSeeder extends Seeder
                 'project_scope' => 'YOTA Disaster Resilience 2027',
                 'short_url' => 'https://p.siyota.or.id/volunteerdr',
                 'status' => 'published',
+                'settings_json' => [
+                    'banner_url' => '/banners/yota-disaster-resilience.jpg',
+                    'show_sidebar_info' => true,
+                    'send_email_copy' => true,
+                    'limit_one_per_email' => true,
+                    'contact_info' => 'WhatsApp 085322068702',
+                ],
             ]
         );
 
