@@ -479,6 +479,10 @@ class FormStudioController extends Controller
             $currentStage = $submission->currentStage;
             $nextStage = $submission->workflow?->stages()
                 ->where('stage_number', '>', $currentStage?->stage_number ?? 0)
+                ->where(function ($q) {
+                    $q->whereNull('visibility')->orWhere('visibility', '!=', 'rejected_only');
+                })
+                ->orderBy('stage_number')
                 ->first();
 
             if ($nextStage) {

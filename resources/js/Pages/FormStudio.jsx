@@ -717,11 +717,11 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
-                                            <button onClick={() => review(sub.id, 'approved')} className="px-3.5 py-1.5 rounded-xl bg-[#144D29] text-white text-xs font-bold inline-flex items-center gap-1">
-                                                <CheckCircle2 className="w-3.5 h-3.5" /> Lolos &amp; Kirim Email
+                                            <button onClick={() => review(sub.id, 'approved')} className="px-3.5 py-1.5 rounded-xl bg-[#144D29] hover:bg-[#0D381E] text-white text-xs font-bold inline-flex items-center gap-1">
+                                                <CheckCircle2 className="w-3.5 h-3.5" /> Lolos &amp; Buka Tahap Berikutnya
                                             </button>
-                                            <button onClick={() => review(sub.id, 'rejected')} className="px-3.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
-                                                Tolak
+                                            <button onClick={() => review(sub.id, 'rejected')} className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold">
+                                                Tidak Lolos
                                             </button>
                                         </div>
                                     </div>
