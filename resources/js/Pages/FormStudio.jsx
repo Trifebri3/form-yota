@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import FormLayout from '../Layouts/FormLayout';
 import RichStageEditor from '../Components/RichStageEditor';
@@ -33,58 +33,68 @@ const emptyDraft = {
 
 export default function FormStudio({ form, publicUrl, analytics = {} }) {
     const settings = form.settings_json ?? {};
-    const [tab, setTab] = useState('builder');
+    const stages = form.workflow?.stages ?? [];
+    const [tab, setTab] = useState('stages');
+    const [stageSubTab, setStageSubTab] = useState('form');
     const [fields, setFields] = useState(form.latest_version?.fields_json ?? []);
     const [draft, setDraft] = useState(emptyDraft);
     const [editingIndex, setEditingIndex] = useState(null);
 
     const stageForm = useForm({ name: '', description: '', extra_question: '' });
-    const [editingStage, setEditingStage] = useState(null);
+    const [editingStage, setEditingStage] = useState(stages[0] ?? null);
     const [stageEditor, setStageEditor] = useState({
-        name: '',
-        description: '',
-        content_html: '',
-        visibility: 'passed_only',
-        allowed_emails_text: '',
-        resources: [],
-        fields: [],
+        name: stages[0]?.name ?? '',
+        description: stages[0]?.description ?? '',
+        content_html: stages[0]?.content_html ?? '',
+        visibility: stages[0]?.visibility ?? 'public',
+        allowed_emails_text: (stages[0]?.allowed_emails ?? []).join(', '),
+        resources: stages[0]?.resources_json ?? [],
+        fields: stages[0]?.fields_json ?? [],
     });
     const [newResLabel, setNewResLabel] = useState('');
     const [newResUrl, setNewResUrl] = useState('');
     const [newStageQ, setNewStageQ] = useState('');
     const [newStageQType, setNewStageQType] = useState('long_text');
 
-    const openStageEditor = (st) => {
+    const openStageEditor = (st, preferredSubTab = null) => {
+        if (!st) return;
         setEditingStage(st);
         setStageEditor({
             name: st.name ?? '',
             description: st.description ?? '',
             content_html: st.content_html ?? '',
-            visibility: st.visibility ?? 'passed_only',
+            visibility: st.visibility ?? (st.stage_number === 1 ? 'public' : 'passed_only'),
             allowed_emails_text: (st.allowed_emails ?? []).join(', '),
             resources: st.resources_json ?? [],
             fields: st.fields_json ?? [],
         });
+        if (preferredSubTab) {
+            setStageSubTab(preferredSubTab);
+        } else {
+            // Tahap 1 default ke tab formulir jika sudah ada field; tahap 2+ default ke konten/pengumuman jika belum ada field
+            const hasFields = st.stage_number === 1 ? fields.length > 0 : (st.fields_json ?? []).length > 0;
+            setStageSubTab(hasFields ? 'form' : 'content');
+        }
     };
 
-    const insertHtmlTag = (tag) => {
-        const snippet = tag === 'link'
-            ? '<a href="https://siyota.or.id" target="_blank">Klik di sini</a>'
-            : tag === 'ul'
-                ? '<ul><li>Poin 1</li><li>Poin 2</li></ul>'
-                : `<${tag}>Teks</${tag}>`;
-        setStageEditor((prev) => ({
-            ...prev,
-            content_html: (prev.content_html ? prev.content_html + '\n' : '') + snippet,
-        }));
-    };
+    useEffect(() => {
+        if (stages.length === 0) {
+            setEditingStage(null);
+            return;
+        }
+        const match = editingStage ? stages.find((s) => s.id === editingStage.id) : null;
+        if (!match) {
+            openStageEditor(stages[0]);
+        } else {
+            setEditingStage(match);
+        }
+    }, [form.workflow?.stages]);
 
     const saveStageEditor = (e) => {
-        e.preventDefault();
+        if (e) e.preventDefault();
         if (!editingStage) return;
         router.patch(`/studio/${form.id}/stages/${editingStage.id}`, stageEditor, {
             preserveScroll: true,
-            onSuccess: () => setEditingStage(null),
         });
     };
 
@@ -202,21 +212,20 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                     </div>
                 </div>
 
-                {/* 6 Studio Tabs */}
+                {/* 5 Studio Tabs (Stage-First Architecture) */}
                 <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
                     {[
-                        ['builder', `1. Edit Field & Segmen (${fields.length})`],
-                        ['settings', '2. Edit Form, Tampilan & Batasan'],
-                        ['workflow', `3. Multi-Step Workflow (${form.workflow?.stages?.length ?? 0} tahap)`],
-                        ['submissions', `4. Submission & PDF (${form.submissions?.length ?? 0})`],
-                        ['drafts', `5. Draft Peserta (${form.drafts?.length ?? 0})`],
-                        ['analytics', `6. Statistik & Klik (${analytics.total_views ?? 0})`],
+                        ['stages', `1. Tahapan & Konten (${stages.length} tahap)`],
+                        ['settings', '2. Pengaturan Form, Banner & Batasan'],
+                        ['submissions', `3. Submission & PDF (${form.submissions?.length ?? 0})`],
+                        ['drafts', `4. Draft Peserta (${form.drafts?.length ?? 0})`],
+                        ['analytics', `5. Statistik & Klik (${analytics.total_views ?? 0})`],
                     ].map(([id, label]) => (
                         <button
                             key={id}
                             onClick={() => setTab(id)}
                             className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-                                tab === id ? 'bg-[#144D29] text-white' : 'bg-white text-slate-600 border border-slate-200'
+                                tab === id ? 'bg-[#144D29] text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                             }`}
                         >
                             {label}
@@ -224,132 +233,470 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                     ))}
                 </div>
 
-                {/* TAB 1: BUILDER + INLINE EDIT + PLACEHOLDER/CONTOH + VERSIONING */}
-                {tab === 'builder' && (
-                    <div className="grid lg:grid-cols-12 gap-5">
-                        <div className="lg:col-span-7 space-y-3">
-                            {fields.map((f, idx) => (
-                                <div key={`${f.key}-${idx}`} className={`rounded-2xl bg-white border p-4 flex items-start justify-between gap-3 ${editingIndex === idx ? 'border-[#144D29] ring-2 ring-[#144D29]/15' : 'border-slate-200'}`}>
-                                    <div className="min-w-0">
-                                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-[#144D29] mr-2">{f.type}</span>
-                                        <span className="font-bold text-sm text-slate-900">{f.label}</span>
-                                        {f.required && <span className="text-rose-600 ml-1">*</span>}
-                                        {f.placeholder && <p className="text-xs text-slate-400 mt-1">Contoh isian: "{f.placeholder}"</p>}
-                                        {f.description && <p className="text-xs text-slate-500 mt-0.5">{f.description}</p>}
-                                        {f.help_url && <p className="text-xs text-emerald-700 mt-0.5">Tautan template: {f.help_url}</p>}
-                                        {f.options?.length > 0 && <p className="text-xs text-slate-500 mt-1">Opsi: {f.options.join(', ')}</p>}
-                                        {f.show_if && <p className="text-xs text-indigo-700 mt-1 font-medium">Conditional Logic: tampil jika <code>{f.show_if.field}</code> = "{f.show_if.equals}"</p>}
-                                    </div>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                        <button type="button" onClick={() => startEditField(idx)} title="Edit field" className="text-[#144D29] p-1.5 hover:bg-emerald-50 rounded-lg">
-                                            <Pencil className="w-4 h-4" />
-                                        </button>
-                                        <button type="button" onClick={() => setFields(fields.filter((_, i) => i !== idx))} title="Hapus field" className="text-rose-500 p-1.5 hover:bg-rose-50 rounded-lg">
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                            <button onClick={publishVersion} className="w-full py-3 rounded-xl bg-[#144D29] text-white text-sm font-bold hover:bg-[#0D381E]">
-                                Simpan &amp; Publikasikan Versi Baru (v{(form.latest_version?.version_number ?? 1) + 1})
-                            </button>
+                {/* TAB 1: TAHAPAN & KONTEN (STAGE-FIRST: BUAT TAHAP -> PILIH TAHAP -> ISI KONTEN / FORMULIR / PENGUMUMAN) */}
+                {tab === 'stages' && (
+                    <div className="space-y-4">
+                        <div className="rounded-2xl bg-[#F4F9F5] border border-emerald-200/70 px-4 py-3 text-xs text-[#0D381E] flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                                <strong>Hierarki Penyusunan:</strong> (1) Buat &amp; pilih Tahap di sebelah kiri, lalu (2) isi tahap tersebut dengan <strong>Konten Teks Editor &amp; Gambar</strong>, <strong>Pengumuman</strong>, <strong>Tautan Materi</strong>, dan/atau <strong>Formulir</strong>.
+                            </span>
+                            <span className="text-[11px] font-semibold text-emerald-800">
+                                1 tahap saja boleh; banyak tahap dengan seleksi lolos/tidak lolos juga didukung.
+                            </span>
                         </div>
 
-                        <div className="lg:col-span-5 rounded-2xl bg-white border border-slate-200 p-5 space-y-3 self-start sticky top-6">
-                            <div className="flex items-center justify-between">
-                                <h3 className="font-bold text-sm text-slate-900">
-                                    {editingIndex !== null ? `Edit Field #${editingIndex + 1}` : 'Tambah Komponen Field'}
-                                </h3>
-                                {editingIndex !== null && (
-                                    <button type="button" onClick={() => { setEditingIndex(null); setDraft(emptyDraft); }} className="text-xs text-slate-500 hover:underline">
-                                        Batal Edit
+                        <div className="grid lg:grid-cols-12 gap-5 items-start">
+                            {/* KIRI: DAFTAR TAHAPAN + BUAT TAHAP BARU */}
+                            <div className="lg:col-span-4 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                                        Daftar Tahapan ({stages.length})
+                                    </h2>
+                                </div>
+
+                                {stages.length === 0 ? (
+                                    <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 space-y-1">
+                                        <p className="font-bold">Belum ada tahap dibuat.</p>
+                                        <p>Buat Tahap 01 terlebih dahulu di bawah ini sebelum menambahkan formulir atau konten.</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-2.5">
+                                        {stages.map((st) => {
+                                            const isSelected = editingStage?.id === st.id;
+                                            const visBadge = {
+                                                public: { label: 'Umum', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
+                                                passed_only: { label: 'Privat: Lolos', cls: 'bg-emerald-50 text-[#144D29] border-emerald-200' },
+                                                rejected_only: { label: 'Privat: Tidak Lolos', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+                                                specific_emails: { label: `Privat: ${(st.allowed_emails ?? []).length} Email`, cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+                                            }[st.visibility ?? (st.stage_number === 1 ? 'public' : 'passed_only')] ?? { label: 'Privat', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+
+                                            const formCount = st.stage_number === 1 ? fields.length : (st.fields_json ?? []).length;
+
+                                            return (
+                                                <button
+                                                    key={st.id}
+                                                    type="button"
+                                                    onClick={() => openStageEditor(st)}
+                                                    className={`w-full text-left rounded-2xl p-4 border transition space-y-2 ${
+                                                        isSelected
+                                                            ? 'bg-[#F5FAF6] border-[#144D29] ring-2 ring-[#144D29]/15 shadow-xs'
+                                                            : 'bg-white border-slate-200 hover:border-emerald-300'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="text-[11px] font-extrabold text-[#144D29]">TAHAP 0{st.stage_number}</span>
+                                                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold ${visBadge.cls}`}>
+                                                            {visBadge.label}
+                                                        </span>
+                                                    </div>
+                                                    <p className="font-bold text-sm text-slate-900 leading-snug">{st.name}</p>
+                                                    {st.description && <p className="text-[11px] text-slate-500 line-clamp-2">{st.description}</p>}
+                                                    <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold">
+                                                        {formCount > 0 && (
+                                                            <span className="px-2 py-0.5 rounded bg-emerald-100/80 text-[#0D381E]">
+                                                                Formulir ({formCount} field)
+                                                            </span>
+                                                        )}
+                                                        {st.content_html && (
+                                                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                                                Teks Editor / Info
+                                                            </span>
+                                                        )}
+                                                        {(st.resources_json ?? []).length > 0 && (
+                                                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                                                {st.resources_json.length} Tautan
+                                                            </span>
+                                                        )}
+                                                        {formCount === 0 && !st.content_html && (st.resources_json ?? []).length === 0 && (
+                                                            <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700">
+                                                                Belum diisi konten
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                {/* FORM TAMBAH TAHAP BARU */}
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        stageForm.post(`/studio/${form.id}/stages`, {
+                                            preserveScroll: true,
+                                            onSuccess: () => stageForm.reset(),
+                                        });
+                                    }}
+                                    className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5"
+                                >
+                                    <h3 className="font-bold text-xs text-slate-900 uppercase tracking-wider">
+                                        + Buat Tahap Baru (Tahap 0{stages.length + 1})
+                                    </h3>
+                                    <input
+                                        value={stageForm.data.name}
+                                        onChange={(e) => stageForm.setData('name', e.target.value)}
+                                        placeholder={stages.length === 0 ? 'Misal: Tahap 01 — Pendaftaran Awal' : 'Misal: Tahap 02 — Pengumuman Hasil / Seleksi'}
+                                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                        required
+                                    />
+                                    <textarea
+                                        rows={2}
+                                        value={stageForm.data.description}
+                                        onChange={(e) => stageForm.setData('description', e.target.value)}
+                                        placeholder="Deskripsi singkat tahap ini (opsional)..."
+                                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                    />
+                                    <button type="submit" disabled={stageForm.processing} className="w-full py-2 rounded-xl bg-[#144D29] hover:bg-[#0D381E] text-white text-xs font-bold">
+                                        + Tambah Tahap
                                     </button>
+                                </form>
+                            </div>
+
+                            {/* KANAN: WORKSPACE ISI TAHAP TERPILIH */}
+                            <div className="lg:col-span-8">
+                                {!editingStage ? (
+                                    <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-10 text-center space-y-2">
+                                        <p className="text-base font-bold text-slate-900">Buat Tahap Terlebih Dahulu</p>
+                                        <p className="text-xs text-slate-500 max-w-md mx-auto">
+                                            Sebelum menyusun formulir, pengumuman, atau konten teks/gambar, buat minimal 1 tahap di panel sebelah kiri.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-5 shadow-2xs">
+                                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                                            <div>
+                                                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#144D29]">
+                                                    TAHAP 0{editingStage.stage_number}
+                                                </span>
+                                                <h2 className="text-lg font-extrabold text-slate-900">{editingStage.name}</h2>
+                                            </div>
+                                            <div className="flex rounded-xl bg-slate-100 p-1 gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStageSubTab('content')}
+                                                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                                                        stageSubTab === 'content' ? 'bg-[#144D29] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                                                    }`}
+                                                >
+                                                    Konten, Teks Editor &amp; Akses
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStageSubTab('form')}
+                                                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                                                        stageSubTab === 'form' ? 'bg-[#144D29] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                                                    }`}
+                                                >
+                                                    Formulir di Tahap Ini ({editingStage.stage_number === 1 ? fields.length : stageEditor.fields.length})
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* SUB-TAB A: KONTEN, TEKS EDITOR & GAMBAR, TAUTAN, HAK AKSES */}
+                                        {stageSubTab === 'content' && (
+                                            <form onSubmit={saveStageEditor} className="space-y-4">
+                                                <div className="grid sm:grid-cols-2 gap-3">
+                                                    <div>
+                                                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Nama Tahap</label>
+                                                        <input
+                                                            value={stageEditor.name}
+                                                            onChange={(e) => setStageEditor({ ...stageEditor, name: e.target.value })}
+                                                            placeholder="Nama tahap..."
+                                                            required
+                                                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Ringkasan Singkat Tahap</label>
+                                                        <input
+                                                            value={stageEditor.description}
+                                                            onChange={(e) => setStageEditor({ ...stageEditor, description: e.target.value })}
+                                                            placeholder="Ringkasan singkat tahap..."
+                                                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                {/* Visibilitas & Target Penerima */}
+                                                <div className="p-3.5 rounded-xl bg-[#F6FAF7] border border-emerald-100 space-y-2">
+                                                    <label className="block text-xs font-bold text-[#0D381E]">Siapa yang Boleh Melihat Konten/Form Tahap Ini?</label>
+                                                    <select
+                                                        value={stageEditor.visibility}
+                                                        onChange={(e) => setStageEditor({ ...stageEditor, visibility: e.target.value })}
+                                                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+                                                    >
+                                                        <option value="public">Umum — Semua peserta bisa melihat</option>
+                                                        <option value="passed_only">Privat — Hanya peserta yang LOLOS ke tahap ini</option>
+                                                        <option value="rejected_only">Privat — Hanya peserta yang TIDAK LOLOS (pesan evaluasi)</option>
+                                                        <option value="specific_emails">Privat — Hanya email/akun tertentu saja</option>
+                                                    </select>
+                                                    {stageEditor.visibility === 'specific_emails' && (
+                                                        <textarea
+                                                            rows={2}
+                                                            value={stageEditor.allowed_emails_text}
+                                                            onChange={(e) => setStageEditor({ ...stageEditor, allowed_emails_text: e.target.value })}
+                                                            placeholder="Masukkan daftar email dipisah koma atau baris baru (misal: budi@gmail.com, ani@gmail.com)"
+                                                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
+                                                        />
+                                                    )}
+                                                </div>
+
+                                                {/* Visual WYSIWYG Rich Text Editor + Upload Gambar */}
+                                                <div className="space-y-1.5">
+                                                    <label className="block text-xs font-bold text-slate-800">
+                                                        Konten Informasi / Pengumuman (Teks Editor &amp; Gambar)
+                                                    </label>
+                                                    <RichStageEditor
+                                                        formId={form.id}
+                                                        value={stageEditor.content_html}
+                                                        onChange={(html) => setStageEditor({ ...stageEditor, content_html: html })}
+                                                        placeholder="Tulis panduan, jadwal wawancara, pengumuman kelolosan, informasi tahap, atau unggah gambar poster/alur..."
+                                                    />
+                                                </div>
+
+                                                {/* Tautan / Lampiran Tombol */}
+                                                <div className="space-y-2 pt-2 border-t border-slate-100">
+                                                    <label className="block text-xs font-bold text-slate-800">Tombol Tautan / Materi Tambahan (Opsional)</label>
+                                                    {stageEditor.resources.map((r, idx) => (
+                                                        <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-1.5 rounded-lg">
+                                                            <span className="truncate"><strong>{r.label}</strong> — {r.url}</span>
+                                                            <button type="button" onClick={() => setStageEditor({ ...stageEditor, resources: stageEditor.resources.filter((_, i) => i !== idx) })} className="text-rose-600 font-bold">×</button>
+                                                        </div>
+                                                    ))}
+                                                    <div className="grid grid-cols-12 gap-1.5">
+                                                        <input
+                                                            value={newResLabel}
+                                                            onChange={(e) => setNewResLabel(e.target.value)}
+                                                            placeholder="Judul tombol (misal: Gabung Grup WA)"
+                                                            className="col-span-5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                                                        />
+                                                        <input
+                                                            value={newResUrl}
+                                                            onChange={(e) => setNewResUrl(e.target.value)}
+                                                            placeholder="https://..."
+                                                            className="col-span-5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (!newResLabel.trim() || !newResUrl.trim()) return;
+                                                                setStageEditor({ ...stageEditor, resources: [...stageEditor.resources, { label: newResLabel.trim(), url: newResUrl.trim() }] });
+                                                                setNewResLabel('');
+                                                                setNewResUrl('');
+                                                            }}
+                                                            className="col-span-2 rounded-lg bg-[#E8F3EB] text-[#144D29] text-xs font-bold"
+                                                        >
+                                                            + Link
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <button type="submit" className="w-full py-2.5 rounded-xl bg-[#144D29] hover:bg-[#0D381E] text-white text-xs font-bold">
+                                                    Simpan Konten &amp; Akses Tahap 0{editingStage.stage_number}
+                                                </button>
+                                            </form>
+                                        )}
+
+                                        {/* SUB-TAB B: FORMULIR DI DALAM TAHAP INI */}
+                                        {stageSubTab === 'form' && (
+                                            editingStage.stage_number === 1 ? (
+                                                <div className="grid lg:grid-cols-12 gap-5">
+                                                    <div className="lg:col-span-7 space-y-2.5">
+                                                        {fields.length === 0 ? (
+                                                            <div className="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+                                                                Belum ada field formulir di Tahap 01. Tambahkan komponen field di sebelah kanan, atau gunakan tab <strong>Konten, Teks Editor &amp; Akses</strong> jika tahap ini hanya berisi informasi.
+                                                            </div>
+                                                        ) : (
+                                                            fields.map((f, idx) => (
+                                                                <div key={`${f.key}-${idx}`} className={`rounded-xl bg-white border p-3.5 flex items-start justify-between gap-3 ${editingIndex === idx ? 'border-[#144D29] ring-2 ring-[#144D29]/15' : 'border-slate-200'}`}>
+                                                                    <div className="min-w-0">
+                                                                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-[#144D29] mr-2">{f.type}</span>
+                                                                        <span className="font-bold text-sm text-slate-900">{f.label}</span>
+                                                                        {f.required && <span className="text-rose-600 ml-1">*</span>}
+                                                                        {f.placeholder && <p className="text-xs text-slate-400 mt-1">Contoh isian: "{f.placeholder}"</p>}
+                                                                        {f.description && <p className="text-xs text-slate-500 mt-0.5">{f.description}</p>}
+                                                                        {f.help_url && <p className="text-xs text-emerald-700 mt-0.5">Tautan template: {f.help_url}</p>}
+                                                                        {f.options?.length > 0 && <p className="text-xs text-slate-500 mt-1">Opsi: {f.options.join(', ')}</p>}
+                                                                        {f.show_if && <p className="text-xs text-indigo-700 mt-1 font-medium">Conditional Logic: tampil jika <code>{f.show_if.field}</code> = "{f.show_if.equals}"</p>}
+                                                                    </div>
+                                                                    <div className="flex items-center gap-1 shrink-0">
+                                                                        <button type="button" onClick={() => startEditField(idx)} title="Edit field" className="text-[#144D29] p-1.5 hover:bg-emerald-50 rounded-lg">
+                                                                            <Pencil className="w-4 h-4" />
+                                                                        </button>
+                                                                        <button type="button" onClick={() => setFields(fields.filter((_, i) => i !== idx))} title="Hapus field" className="text-rose-500 p-1.5 hover:bg-rose-50 rounded-lg">
+                                                                            <Trash2 className="w-4 h-4" />
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                            ))
+                                                        )}
+                                                        <button type="button" onClick={publishVersion} className="w-full py-2.5 rounded-xl bg-[#144D29] text-white text-xs font-bold hover:bg-[#0D381E]">
+                                                            Simpan &amp; Publikasikan Formulir Tahap 01 (v{(form.latest_version?.version_number ?? 1) + 1})
+                                                        </button>
+                                                    </div>
+
+                                                    <div className="lg:col-span-5 rounded-xl bg-slate-50/70 border border-slate-200 p-4 space-y-2.5 self-start sticky top-6">
+                                                        <div className="flex items-center justify-between">
+                                                            <h3 className="font-bold text-xs text-slate-900">
+                                                                {editingIndex !== null ? `Edit Field #${editingIndex + 1}` : 'Tambah Field Formulir'}
+                                                            </h3>
+                                                            {editingIndex !== null && (
+                                                                <button type="button" onClick={() => { setEditingIndex(null); setDraft(emptyDraft); }} className="text-xs text-slate-500 hover:underline">
+                                                                    Batal
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                        <input
+                                                            value={draft.label}
+                                                            onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+                                                            placeholder="Label pertanyaan..."
+                                                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                                                        />
+                                                        <select
+                                                            value={draft.type}
+                                                            onChange={(e) => setDraft({ ...draft, type: e.target.value })}
+                                                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                                                        >
+                                                            {fieldTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                                                        </select>
+                                                        {draft.type !== 'section' && (
+                                                            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={draft.required}
+                                                                    onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
+                                                                    className="accent-[#144D29]"
+                                                                />
+                                                                <span>Wajib diisi (*)</span>
+                                                            </label>
+                                                        )}
+                                                        <input
+                                                            value={draft.placeholder}
+                                                            onChange={(e) => setDraft({ ...draft, placeholder: e.target.value })}
+                                                            placeholder="Contoh isian / Placeholder (opsional)"
+                                                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                                                        />
+                                                        <textarea
+                                                            rows={2}
+                                                            value={draft.description}
+                                                            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                                                            placeholder="Keterangan singkat di bawah label (opsional)"
+                                                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                                                        />
+                                                        <div className="grid grid-cols-2 gap-1.5">
+                                                            <input
+                                                                value={draft.help_label}
+                                                                onChange={(e) => setDraft({ ...draft, help_label: e.target.value })}
+                                                                placeholder="Teks link"
+                                                                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                                                            />
+                                                            <input
+                                                                value={draft.help_url}
+                                                                onChange={(e) => setDraft({ ...draft, help_url: e.target.value })}
+                                                                placeholder="URL template"
+                                                                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                                                            />
+                                                        </div>
+                                                        {['dropdown', 'radio', 'checkbox'].includes(draft.type) && (
+                                                            <input
+                                                                value={draft.optionsText}
+                                                                onChange={(e) => setDraft({ ...draft, optionsText: e.target.value })}
+                                                                placeholder="Opsi dipisah koma"
+                                                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                                                            />
+                                                        )}
+                                                        <div className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                                                            <p className="text-[10px] font-bold text-slate-500 uppercase">Conditional Logic (Opsional)</p>
+                                                            <input
+                                                                value={draft.showIfField}
+                                                                onChange={(e) => setDraft({ ...draft, showIfField: e.target.value })}
+                                                                placeholder="Key field pemicu"
+                                                                className="w-full rounded border border-slate-200 px-2 py-1 text-xs"
+                                                            />
+                                                            <input
+                                                                value={draft.showIfEquals}
+                                                                onChange={(e) => setDraft({ ...draft, showIfEquals: e.target.value })}
+                                                                placeholder="Nilai pemicu"
+                                                                className="w-full rounded border border-slate-200 px-2 py-1 text-xs"
+                                                            />
+                                                        </div>
+                                                        <button type="button" onClick={saveFieldToDraft} className="w-full py-2 rounded-xl bg-[#E8F3EB] hover:bg-[#d8ecde] text-[#144D29] text-xs font-bold inline-flex items-center justify-center gap-1">
+                                                            <Plus className="w-3.5 h-3.5" /> {editingIndex !== null ? 'Terapkan Perubahan' : 'Tambah Field'}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <form onSubmit={saveStageEditor} className="space-y-4">
+                                                    <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">
+                                                        Formulir khusus <strong>Tahap 0{editingStage.stage_number}</strong> bersifat opsional. Jika tahap ini hanya berisi <strong>Pengumuman atau Informasi</strong>, biarkan daftar field di bawah kosong dan isi konten pada sub-tab <strong>Konten, Teks Editor &amp; Akses</strong>.
+                                                    </div>
+
+                                                    {stageEditor.fields.length === 0 ? (
+                                                        <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
+                                                            Tidak ada field formulir di tahap ini (mode Informasi / Pengumuman saja).
+                                                        </div>
+                                                    ) : (
+                                                        <div className="space-y-2">
+                                                            {stageEditor.fields.map((sf, idx) => (
+                                                                <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-emerald-50/70 border border-emerald-200/70 px-3.5 py-2.5 rounded-xl">
+                                                                    <span className="truncate">
+                                                                        <strong className="uppercase text-[10px] mr-1.5 text-[#144D29]">[{sf.type}]</strong>
+                                                                        <span className="font-semibold text-slate-800">{sf.label}</span>
+                                                                    </span>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setStageEditor({ ...stageEditor, fields: stageEditor.fields.filter((_, i) => i !== idx) })}
+                                                                        className="text-rose-600 font-bold px-2 py-0.5 rounded hover:bg-rose-100"
+                                                                    >
+                                                                        Hapus
+                                                                    </button>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    <div className="grid grid-cols-12 gap-2">
+                                                        <input
+                                                            value={newStageQ}
+                                                            onChange={(e) => setNewStageQ(e.target.value)}
+                                                            placeholder="Label pertanyaan / upload berkas tahap ini..."
+                                                            className="col-span-6 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                                                        />
+                                                        <select
+                                                            value={newStageQType}
+                                                            onChange={(e) => setNewStageQType(e.target.value)}
+                                                            className="col-span-4 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                                                        >
+                                                            <option value="short_text">Teks Singkat</option>
+                                                            <option value="long_text">Paragraf</option>
+                                                            <option value="file">Upload File</option>
+                                                            <option value="date">Tanggal</option>
+                                                            <option value="agreement">Checkbox</option>
+                                                        </select>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (!newStageQ.trim()) return;
+                                                                const k = 'stg_' + editingStage.stage_number + '_' + (stageEditor.fields.length + 1);
+                                                                setStageEditor({ ...stageEditor, fields: [...stageEditor.fields, { key: k, type: newStageQType, label: newStageQ.trim(), required: true }] });
+                                                                setNewStageQ('');
+                                                            }}
+                                                            className="col-span-2 rounded-xl bg-[#E8F3EB] hover:bg-[#d8ecde] text-[#144D29] text-xs font-bold"
+                                                        >
+                                                            + Field
+                                                        </button>
+                                                    </div>
+
+                                                    <button type="submit" className="w-full py-2.5 rounded-xl bg-[#144D29] hover:bg-[#0D381E] text-white text-xs font-bold">
+                                                        Simpan Formulir Tahap 0{editingStage.stage_number}
+                                                    </button>
+                                                </form>
+                                            )
+                                        )}
+                                    </div>
                                 )}
                             </div>
-                            <input
-                                value={draft.label}
-                                onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-                                placeholder="Label pertanyaan..."
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                            />
-                            <select
-                                value={draft.type}
-                                onChange={(e) => setDraft({ ...draft, type: e.target.value })}
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
-                            >
-                                {fieldTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                            </select>
-
-                            {draft.type !== 'section' && (
-                                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={draft.required}
-                                        onChange={(e) => setDraft({ ...draft, required: e.target.checked })}
-                                        className="accent-[#144D29]"
-                                    />
-                                    <span>Wajib diisi (*)</span>
-                                </label>
-                            )}
-
-                            <input
-                                value={draft.placeholder}
-                                onChange={(e) => setDraft({ ...draft, placeholder: e.target.value })}
-                                placeholder="Contoh isian / Placeholder (opsional, misal: 08123456789)"
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                            />
-
-                            <textarea
-                                rows={2}
-                                value={draft.description}
-                                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                                placeholder="Keterangan / panduan singkat di bawah label (opsional)"
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                            />
-
-                            <div className="grid grid-cols-2 gap-2">
-                                <input
-                                    value={draft.help_label}
-                                    onChange={(e) => setDraft({ ...draft, help_label: e.target.value })}
-                                    placeholder="Teks tombol link (opsional)"
-                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                                />
-                                <input
-                                    value={draft.help_url}
-                                    onChange={(e) => setDraft({ ...draft, help_url: e.target.value })}
-                                    placeholder="URL template https://..."
-                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                                />
-                            </div>
-
-                            {['dropdown', 'radio', 'checkbox'].includes(draft.type) && (
-                                <input
-                                    value={draft.optionsText}
-                                    onChange={(e) => setDraft({ ...draft, optionsText: e.target.value })}
-                                    placeholder="Opsi dipisah koma (misal: Setiap hari, Akhir pekan saja)"
-                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                                />
-                            )}
-
-                            <div className="p-3 rounded-xl bg-[#F4F6F3] space-y-2">
-                                <p className="text-[11px] font-bold text-slate-600">Conditional Logic (Opsional)</p>
-                                <input
-                                    value={draft.showIfField}
-                                    onChange={(e) => setDraft({ ...draft, showIfField: e.target.value })}
-                                    placeholder="Key field pemicu (misal: jalur_pendaftaran)"
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                                />
-                                <input
-                                    value={draft.showIfEquals}
-                                    onChange={(e) => setDraft({ ...draft, showIfEquals: e.target.value })}
-                                    placeholder="Nilai pemicu (misal: Volunteer)"
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                                />
-                            </div>
-
-                            <button type="button" onClick={saveFieldToDraft} className="w-full py-2.5 rounded-xl bg-[#E8F3EB] hover:bg-[#d8ecde] text-[#144D29] text-xs font-bold inline-flex items-center justify-center gap-1">
-                                <Plus className="w-4 h-4" /> {editingIndex !== null ? 'Terapkan Perubahan Field' : 'Tambah Field ke Draft'}
-                            </button>
                         </div>
                     </div>
                 )}
@@ -489,234 +836,6 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                             {settingsForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Formulir'}
                         </button>
                     </form>
-                )}
-
-                {/* TAB 3: MULTI-STEP WORKFLOW (RICH CONTENT + FORM + PUBLIC/PRIVATE VISIBILITY) */}
-                {tab === 'workflow' && (
-                    <div className="grid lg:grid-cols-12 gap-5">
-                        <div className="lg:col-span-6 space-y-3">
-                            {(form.workflow?.stages ?? []).map((st) => {
-                                const visBadge = {
-                                    public: { label: 'Umum (Semua Peserta)', cls: 'bg-sky-50 text-sky-800 border-sky-200' },
-                                    passed_only: { label: 'Privat: Khusus Lolos', cls: 'bg-emerald-50 text-[#144D29] border-emerald-200' },
-                                    rejected_only: { label: 'Privat: Khusus Tidak Lolos', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-                                    specific_emails: { label: `Privat: ${(st.allowed_emails ?? []).length} Email Tertentu`, cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-                                }[st.visibility ?? 'passed_only'] ?? { label: 'Privat', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
-
-                                return (
-                                    <div key={st.id} className={`rounded-2xl bg-white border p-4 space-y-2 ${editingStage?.id === st.id ? 'border-[#144D29] ring-2 ring-[#144D29]/15' : 'border-slate-200'}`}>
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <span className="text-xs font-extrabold text-[#144D29]">TAHAP 0{st.stage_number}</span>
-                                            <div className="flex items-center gap-2">
-                                                <span className={`text-[10px] px-2.5 py-0.5 rounded-full border font-bold ${visBadge.cls}`}>
-                                                    {visBadge.label}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openStageEditor(st)}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8F3EB] hover:bg-[#d5ebd9] text-[#144D29] text-[11px] font-bold"
-                                                >
-                                                    <Pencil className="w-3 h-3" /> Edit Konten &amp; Akses
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <h3 className="font-bold text-base text-slate-900">{st.name}</h3>
-                                        {st.description && <p className="text-xs text-slate-500">{st.description}</p>}
-                                        <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold">
-                                            {st.content_html && <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">Ada Konten Teks/Info</span>}
-                                            {(st.resources_json ?? []).length > 0 && <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">{st.resources_json.length} Link/Materi</span>}
-                                            {(st.fields_json ?? []).length > 0 && <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">+{st.fields_json.length} Field Form Lanjutan</span>}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        <div className="lg:col-span-6 space-y-5 self-start sticky top-6">
-                            {editingStage ? (
-                                <form onSubmit={saveStageEditor} className="rounded-2xl bg-white border-2 border-[#144D29]/40 p-5 space-y-4 shadow-xs">
-                                    <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                                        <h3 className="font-bold text-sm text-[#0D381E]">
-                                            Edit Tahap 0{editingStage.stage_number} — Konten, Form &amp; Akses
-                                        </h3>
-                                        <button type="button" onClick={() => setEditingStage(null)} className="text-xs text-slate-500 hover:underline">
-                                            Tutup
-                                        </button>
-                                    </div>
-
-                                    <div className="space-y-2.5">
-                                        <input
-                                            value={stageEditor.name}
-                                            onChange={(e) => setStageEditor({ ...stageEditor, name: e.target.value })}
-                                            placeholder="Nama tahap..."
-                                            required
-                                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold"
-                                        />
-                                        <input
-                                            value={stageEditor.description}
-                                            onChange={(e) => setStageEditor({ ...stageEditor, description: e.target.value })}
-                                            placeholder="Ringkasan singkat tahap..."
-                                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                                        />
-                                    </div>
-
-                                    {/* Visibilitas & Target Penerima */}
-                                    <div className="p-3.5 rounded-xl bg-[#F6FAF7] border border-emerald-100 space-y-2">
-                                        <label className="block text-xs font-bold text-[#0D381E]">Siapa yang Boleh Melihat Konten/Form Tahap Ini?</label>
-                                        <select
-                                            value={stageEditor.visibility}
-                                            onChange={(e) => setStageEditor({ ...stageEditor, visibility: e.target.value })}
-                                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
-                                        >
-                                            <option value="public">Umum — Semua peserta bisa melihat</option>
-                                            <option value="passed_only">Privat — Hanya peserta yang LOLOS ke tahap ini</option>
-                                            <option value="rejected_only">Privat — Hanya peserta yang TIDAK LOLOS (pesan evaluasi)</option>
-                                            <option value="specific_emails">Privat — Hanya email/akun tertentu saja</option>
-                                        </select>
-                                        {stageEditor.visibility === 'specific_emails' && (
-                                            <textarea
-                                                rows={2}
-                                                value={stageEditor.allowed_emails_text}
-                                                onChange={(e) => setStageEditor({ ...stageEditor, allowed_emails_text: e.target.value })}
-                                                placeholder="Masukkan daftar email dipisah koma atau baris baru (misal: budi@gmail.com, ani@gmail.com)"
-                                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
-                                            />
-                                        )}
-                                    </div>
-
-                                    {/* Rich Text Content Editor (Visual WYSIWYG + Upload Gambar) */}
-                                    <div className="space-y-1.5">
-                                        <label className="block text-xs font-bold text-slate-800">
-                                            Konten Informasi / Pengumuman (Teks Editor &amp; Gambar)
-                                        </label>
-                                        <RichStageEditor
-                                            formId={form.id}
-                                            value={stageEditor.content_html}
-                                            onChange={(html) => setStageEditor({ ...stageEditor, content_html: html })}
-                                            placeholder="Tulis panduan, jadwal wawancara, informasi lolos/tidak lolos, link grup WA, atau unggah gambar poster/alur..."
-                                        />
-                                    </div>
-
-                                    {/* Tautan / Lampiran Tombol (Zoom, Guidebook, Grup WA, Short Course) */}
-                                    <div className="space-y-2 pt-2 border-t border-slate-100">
-                                        <label className="block text-xs font-bold text-slate-800">Tombol Tautan / Materi Tambahan (Opsional)</label>
-                                        {stageEditor.resources.map((r, idx) => (
-                                            <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-slate-50 px-3 py-1.5 rounded-lg">
-                                                <span className="truncate"><strong>{r.label}</strong> — {r.url}</span>
-                                                <button type="button" onClick={() => setStageEditor({ ...stageEditor, resources: stageEditor.resources.filter((_, i) => i !== idx) })} className="text-rose-600 font-bold">×</button>
-                                            </div>
-                                        ))}
-                                        <div className="grid grid-cols-12 gap-1.5">
-                                            <input
-                                                value={newResLabel}
-                                                onChange={(e) => setNewResLabel(e.target.value)}
-                                                placeholder="Judul tombol (misal: Gabung Grup WA)"
-                                                className="col-span-5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
-                                            />
-                                            <input
-                                                value={newResUrl}
-                                                onChange={(e) => setNewResUrl(e.target.value)}
-                                                placeholder="https://..."
-                                                className="col-span-5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (!newResLabel.trim() || !newResUrl.trim()) return;
-                                                    setStageEditor({ ...stageEditor, resources: [...stageEditor.resources, { label: newResLabel.trim(), url: newResUrl.trim() }] });
-                                                    setNewResLabel('');
-                                                    setNewResUrl('');
-                                                }}
-                                                className="col-span-2 rounded-lg bg-[#E8F3EB] text-[#144D29] text-xs font-bold"
-                                            >
-                                                + Link
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Field Form Lanjutan Khusus Tahap Ini */}
-                                    <div className="space-y-2 pt-2 border-t border-slate-100">
-                                        <label className="block text-xs font-bold text-slate-800">Pertanyaan Formulir Khusus Tahap Ini (Opsional)</label>
-                                        {stageEditor.fields.map((sf, idx) => (
-                                            <div key={idx} className="flex items-center justify-between gap-2 text-xs bg-emerald-50/70 px-3 py-1.5 rounded-lg">
-                                                <span className="truncate"><strong className="uppercase text-[10px] mr-1">[{sf.type}]</strong> {sf.label}</span>
-                                                <button type="button" onClick={() => setStageEditor({ ...stageEditor, fields: stageEditor.fields.filter((_, i) => i !== idx) })} className="text-rose-600 font-bold">×</button>
-                                            </div>
-                                        ))}
-                                        <div className="grid grid-cols-12 gap-1.5">
-                                            <input
-                                                value={newStageQ}
-                                                onChange={(e) => setNewStageQ(e.target.value)}
-                                                placeholder="Label pertanyaan / upload berkas tahap ini..."
-                                                className="col-span-6 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
-                                            />
-                                            <select
-                                                value={newStageQType}
-                                                onChange={(e) => setNewStageQType(e.target.value)}
-                                                className="col-span-4 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
-                                            >
-                                                <option value="short_text">Teks Singkat</option>
-                                                <option value="long_text">Paragraf</option>
-                                                <option value="file">Upload File</option>
-                                                <option value="date">Tanggal</option>
-                                                <option value="agreement">Checkbox</option>
-                                            </select>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (!newStageQ.trim()) return;
-                                                    const k = 'stg_' + editingStage.stage_number + '_' + (stageEditor.fields.length + 1);
-                                                    setStageEditor({ ...stageEditor, fields: [...stageEditor.fields, { key: k, type: newStageQType, label: newStageQ.trim(), required: true }] });
-                                                    setNewStageQ('');
-                                                }}
-                                                className="col-span-2 rounded-lg bg-[#E8F3EB] text-[#144D29] text-xs font-bold"
-                                            >
-                                                + Field
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <button type="submit" className="w-full py-2.5 rounded-xl bg-[#144D29] hover:bg-[#0D381E] text-white text-xs font-bold">
-                                        Simpan Konten, Form &amp; Akses Tahap Ini
-                                    </button>
-                                </form>
-                            ) : (
-                                <form
-                                    onSubmit={(e) => {
-                                        e.preventDefault();
-                                        stageForm.post(`/studio/${form.id}/stages`, { onSuccess: () => stageForm.reset() });
-                                    }}
-                                    className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3"
-                                >
-                                    <h3 className="font-bold text-sm text-slate-900">Tambah Tahap Workflow Baru</h3>
-                                    <p className="text-[11px] text-slate-500">Klik <strong>Edit Konten &amp; Akses</strong> pada tahap di kiri untuk mengisi teks editor, tombol materi, formulir lanjutan, serta pengaturan Umum / Privat.</p>
-                                    <input
-                                        value={stageForm.data.name}
-                                        onChange={(e) => stageForm.setData('name', e.target.value)}
-                                        placeholder="Nama tahap (misal: STEP 05 — Pengumuman & Onboarding)"
-                                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                                        required
-                                    />
-                                    <textarea
-                                        rows={2}
-                                        value={stageForm.data.description}
-                                        onChange={(e) => stageForm.setData('description', e.target.value)}
-                                        placeholder="Deskripsi singkat tahap ini..."
-                                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                                    />
-                                    <input
-                                        value={stageForm.data.extra_question}
-                                        onChange={(e) => stageForm.setData('extra_question', e.target.value)}
-                                        placeholder="Pertanyaan lanjutan tahap ini (opsional)"
-                                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                                    />
-                                    <button type="submit" disabled={stageForm.processing} className="w-full py-2.5 rounded-xl bg-[#144D29] text-white text-xs font-bold">
-                                        + Tambah Tahap Workflow
-                                    </button>
-                                </form>
-                            )}
-                        </div>
-                    </div>
                 )}
 
                 {/* TAB 4: SUBMISSION MANAGER + REVIEW & AUTO-EMAIL TRACKING */}
