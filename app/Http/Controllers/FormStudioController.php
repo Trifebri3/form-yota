@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendBroadcastEmailJob;
 use App\Jobs\SendFormNotificationEmailJob;
 use App\Models\Form;
 use App\Models\FormTemplate;
@@ -448,6 +449,139 @@ class FormStudioController extends Controller
         return response()->json([
             'url' => $url,
         ], 201);
+    }
+
+    public function saveEmailTemplates(Request $request, Form $form): RedirectResponse
+    {
+        abort_unless($request->user() !== null, 401);
+
+        $validated = $request->validate([
+            'templates' => ['required', 'array'],
+            'templates.*.key' => ['required', 'string', 'max:60'],
+            'templates.*.label' => ['required', 'string', 'max:120'],
+            'templates.*.subject' => ['required', 'string', 'max:200'],
+            'templates.*.body' => ['required', 'string', 'max:10000'],
+        ]);
+
+        $settings = is_array($form->settings_json) ? $form->settings_json : [];
+        $settings['email_templates'] = array_values($validated['templates']);
+        $form->update(['settings_json' => $settings]);
+
+        return back()->with('flash_success', 'Template pesan email berhasil disimpan.');
+    }
+
+    public function sendBroadcastEmail(Request $request, Form $form): RedirectResponse
+    {
+        abort_unless($request->user() !== null, 401);
+
+        $validated = $request->validate([
+            'audience' => ['required', 'in:all,passed,rejected,under_review,stage,custom'],
+            'stage_id' => ['nullable', 'string'],
+            'custom_emails' => ['nullable', 'string', 'max:8000'],
+            'subject' => ['required', 'string', 'max:200'],
+            'body' => ['required', 'string', 'max:10000'],
+        ], [
+            'subject.required' => 'Subjek email wajib diisi.',
+            'body.required' => 'Isi pesan email wajib diisi.',
+        ]);
+
+        $organizerName = $form->organization_scope ?: 'Yayasan Yota Wujudkan Asa';
+        $recipients = [];
+
+        if ($validated['audience'] === 'custom') {
+            $emails = collect(preg_split('/[\s,;]+/', (string) ($validated['custom_emails'] ?? '')))
+                ->map(fn ($e) => strtolower(trim((string) $e)))
+                ->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))
+                ->unique()
+                ->values();
+
+            foreach ($emails as $em) {
+                $recipients[] = [
+                    'email' => $em,
+                    'nama' => 'Peserta',
+                    'kode' => '-',
+                    'tahap' => '-',
+                    'tracking_url' => route('form.track.lookup'),
+                    'continuation_url' => null,
+                ];
+            }
+        } else {
+            // Hanya kirim ke peserta aktif (yang belum menghapus data)
+            $query = $form->submissions()->with('currentStage');
+            match ($validated['audience']) {
+                'passed' => $query->whereIn('status', ['stage_unlocked', 'completed']),
+                'rejected' => $query->where('status', 'rejected'),
+                'under_review' => $query->where('status', 'under_review'),
+                'stage' => $query->when(! empty($validated['stage_id']), fn ($q) => $q->where('current_stage_id', $validated['stage_id'])),
+                default => null,
+            };
+
+            $subs = $query->get();
+            foreach ($subs as $sub) {
+                if (! filter_var($sub->submitter_email, FILTER_VALIDATE_EMAIL)) {
+                    continue;
+                }
+                $trackingUrl = route('form.track.show', [
+                    'submissionCode' => $sub->submission_code,
+                    'token' => $sub->access_token,
+                ]);
+                $continuationUrl = route('form.continuation.show', [
+                    'submissionCode' => $sub->submission_code,
+                    'token' => $sub->access_token,
+                ]);
+                $recipients[] = [
+                    'email' => $sub->submitter_email,
+                    'nama' => $sub->submitter_name ?: 'Peserta',
+                    'kode' => $sub->submission_code,
+                    'tahap' => $sub->currentStage?->name ?? 'Tahap Awal',
+                    'tracking_url' => $trackingUrl,
+                    'continuation_url' => $continuationUrl,
+                ];
+            }
+        }
+
+        if (count($recipients) === 0) {
+            return back()->with('flash_error', 'Tidak ada penerima yang cocok dengan target yang dipilih.');
+        }
+
+        foreach ($recipients as $idx => $rec) {
+            $replaceMap = [
+                '{nama}' => $rec['nama'],
+                '{email}' => $rec['email'],
+                '{kode}' => $rec['kode'],
+                '{tahap}' => $rec['tahap'],
+                '{program}' => $form->title,
+                '{link_tracking}' => $rec['tracking_url'],
+                '{link_lanjutan}' => $rec['continuation_url'] ?? $rec['tracking_url'],
+            ];
+
+            $finalSubject = strtr($validated['subject'], $replaceMap);
+            $finalBody = strtr($validated['body'], $replaceMap);
+
+            SendBroadcastEmailJob::dispatch(
+                recipientEmail: $rec['email'],
+                mailSubject: $finalSubject,
+                renderedBody: $finalBody,
+                organizerName: $organizerName,
+                trackingUrl: $rec['tracking_url'],
+                continuationUrl: $rec['continuation_url'],
+            )->delay(now()->addSeconds($idx * 2));
+        }
+
+        // Catat 10 riwayat pengiriman broadcast terakhir
+        $settings = is_array($form->settings_json) ? $form->settings_json : [];
+        $logs = is_array($settings['broadcast_logs'] ?? null) ? $settings['broadcast_logs'] : [];
+        array_unshift($logs, [
+            'sent_at' => now()->translatedFormat('d M Y, H:i').' WIB',
+            'audience' => $validated['audience'],
+            'subject' => $validated['subject'],
+            'count' => count($recipients),
+            'sender' => $request->user()?->full_name ?? 'Admin',
+        ]);
+        $settings['broadcast_logs'] = array_slice($logs, 0, 10);
+        $form->update(['settings_json' => $settings]);
+
+        return back()->with('flash_success', count($recipients).' email serentak berhasil dimasukkan ke antrian kirim otomatis.');
     }
 
     public function reviewSubmission(Request $request, Submission $submission): RedirectResponse

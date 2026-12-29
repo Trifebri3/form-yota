@@ -34,6 +34,8 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/studio/{form}/stages/{stage}', [FormStudioController::class, 'updateStage'])->name('form.stages.update');
     Route::delete('/studio/{form}/stages/{stage}', [FormStudioController::class, 'deleteStage'])->name('form.stages.destroy');
     Route::post('/studio/{form}/media', [FormStudioController::class, 'uploadMedia'])->name('form.media.upload');
+    Route::post('/studio/{form}/broadcast-email', [FormStudioController::class, 'sendBroadcastEmail'])->name('form.broadcast.send');
+    Route::post('/studio/{form}/email-templates', [FormStudioController::class, 'saveEmailTemplates'])->name('form.broadcast.templates');
     Route::post('/studio/{form}/short-link', [FormStudioController::class, 'generateShortLink'])->name('form.shortlink');
     Route::get('/studio/{form}/export', [FormStudioController::class, 'exportCsv'])->name('form.export');
     Route::get('/studio/{form}/export-excel', [FormStudioController::class, 'exportExcel'])->name('form.export.excel');

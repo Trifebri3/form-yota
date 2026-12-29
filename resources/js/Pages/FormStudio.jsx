@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import FormLayout from '../Layouts/FormLayout';
+import BroadcastEmailPanel from '../Components/BroadcastEmailPanel';
 import GoogleStyleFormBuilder from '../Components/GoogleStyleFormBuilder';
 import RichStageEditor from '../Components/RichStageEditor';
 import { CheckCircle2, Download, ExternalLink, Link2, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
@@ -248,6 +249,7 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                         ['submissions', `3. Submission & PDF (${form.submissions?.length ?? 0})`],
                         ['drafts', `4. Draft Peserta (${form.drafts?.length ?? 0})`],
                         ['analytics', `5. Statistik & Klik (${analytics.total_views ?? 0})`],
+                        ['broadcast', '6. Broadcast Email & Template'],
                     ].map(([id, label]) => (
                         <button
                             key={id}
@@ -898,6 +900,14 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                             </div>
                         </div>
                     </div>
+                )}
+                {/* TAB 6: BROADCAST EMAIL SERENTAK & TEMPLATE PESAN */}
+                {tab === 'broadcast' && (
+                    <BroadcastEmailPanel
+                        form={form}
+                        stages={stages}
+                        submissions={form.submissions ?? []}
+                    />
                 )}
             </div>
         </FormLayout>
