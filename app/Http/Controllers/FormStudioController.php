@@ -346,6 +346,8 @@ class FormStudioController extends Controller
             'content_html' => ['nullable', 'string', 'max:100000'],
             'visibility' => ['required', 'in:public,passed_only,rejected_only,specific_emails'],
             'allowed_emails_text' => ['nullable', 'string', 'max:4000'],
+            'is_active' => ['nullable', 'boolean'],
+            'deadline_at' => ['nullable', 'date'],
             'resources' => ['nullable', 'array'],
             'resources.*.label' => ['required_with:resources.*.url', 'string', 'max:120'],
             'resources.*.url' => ['required_with:resources.*.label', 'string', 'max:500'],
@@ -379,11 +381,26 @@ class FormStudioController extends Controller
             'content_html' => $validated['content_html'] ?? null,
             'visibility' => $validated['visibility'],
             'allowed_emails' => $allowedEmails,
+            'is_active' => array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : ($stage->is_active ?? true),
+            'deadline_at' => array_key_exists('deadline_at', $validated) ? ($validated['deadline_at'] ?: null) : $stage->deadline_at,
             'resources_json' => $resources,
             'fields_json' => $validated['fields'] ?? ($stage->fields_json ?? []),
         ]);
 
         return back()->with('flash_success', "Konten, visibilitas & formulir untuk {$stage->name} berhasil diperbarui.");
+    }
+
+    public function toggleStage(Request $request, Form $form, WorkflowStage $stage): RedirectResponse
+    {
+        abort_unless($request->user() !== null, 401);
+        abort_unless($stage->workflow && $stage->workflow->form_id === $form->id, 404);
+
+        $nextActive = ! ($stage->is_active ?? true);
+        $stage->update(['is_active' => $nextActive]);
+
+        $statusLabel = $nextActive ? 'diaktifkan kembali' : 'dinonaktifkan (ditutup)';
+
+        return back()->with('flash_success', "Tahap \"{$stage->name}\" berhasil {$statusLabel}.");
     }
 
     public function deleteStage(Request $request, Form $form, WorkflowStage $stage): RedirectResponse

@@ -32,6 +32,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/studio/{form}/versions', [FormStudioController::class, 'publishVersion'])->name('form.versions.store');
     Route::post('/studio/{form}/stages', [FormStudioController::class, 'addStage'])->name('form.stages.store');
     Route::patch('/studio/{form}/stages/{stage}', [FormStudioController::class, 'updateStage'])->name('form.stages.update');
+    Route::patch('/studio/{form}/stages/{stage}/toggle', [FormStudioController::class, 'toggleStage'])->name('form.stages.toggle');
     Route::delete('/studio/{form}/stages/{stage}', [FormStudioController::class, 'deleteStage'])->name('form.stages.destroy');
     Route::post('/studio/{form}/media', [FormStudioController::class, 'uploadMedia'])->name('form.media.upload');
     Route::post('/studio/{form}/broadcast-email', [FormStudioController::class, 'sendBroadcastEmail'])->name('form.broadcast.send');

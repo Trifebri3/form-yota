@@ -48,6 +48,17 @@ class Form extends Model
             }
         }
 
+        // Cek status buka/tutup & jadwal kedaluwarsa khusus Tahap 01 (pendaftaran awal)
+        $firstStage = $this->workflow?->stages()->orderBy('stage_number')->first();
+        if ($firstStage && ! $firstStage->isOpen()) {
+            return [
+                'accepting' => false,
+                'reason' => ($firstStage->closureReason() ?? 'Pendaftaran tahap awal telah ditutup.')
+                    .' Peserta yang sudah mendaftar dan memiliki Kode Pengajuan tetap dapat mengakses tahap lanjutan melalui menu Lacak Status.',
+                'remaining' => 0,
+            ];
+        }
+
         $max = $this->getSetting('max_submissions');
         if (is_numeric($max) && (int) $max > 0) {
             $used = $this->submissions()->count();

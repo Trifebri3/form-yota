@@ -246,6 +246,11 @@ export default function TrackSubmission({
                                                                     </a>
                                                                 </div>
                                                             )}
+                                                            {!step.stage_form_url && step.has_fields && !step.stage_is_open && step.stage_closed_reason && (
+                                                                <p className="mt-2 inline-block px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
+                                                                    {step.stage_closed_reason}
+                                                                </p>
+                                                            )}
                                                             {!step.stage_form_url && step.has_fields && step.stage_form_submitted && (
                                                                 <p className="mt-2 inline-block px-2.5 py-1 rounded-lg bg-emerald-50 text-[#144D29] text-[11px] font-bold">
                                                                     Formulir tahap ini telah dikirim.

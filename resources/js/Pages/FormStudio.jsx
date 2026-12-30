@@ -51,6 +51,8 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
         content_html: stages[0]?.content_html ?? '',
         visibility: stages[0]?.visibility ?? 'public',
         allowed_emails_text: (stages[0]?.allowed_emails ?? []).join(', '),
+        is_active: stages[0]?.is_active !== false,
+        deadline_at: stages[0]?.deadline_at ? String(stages[0].deadline_at).slice(0, 16) : '',
         resources: stages[0]?.resources_json ?? [],
         fields: stages[0]?.fields_json ?? [],
     });
@@ -69,6 +71,8 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
             content_html: st.content_html ?? '',
             visibility: st.visibility ?? (st.stage_number === 1 ? 'public' : 'passed_only'),
             allowed_emails_text: (st.allowed_emails ?? []).join(', '),
+            is_active: st.is_active !== false,
+            deadline_at: st.deadline_at ? String(st.deadline_at).slice(0, 16) : '',
             resources: st.resources_json ?? [],
             fields: st.fields_json ?? [],
         });
@@ -293,6 +297,8 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                 <div className="flex flex-wrap gap-2 pt-1">
                                     {stages.map((st) => {
                                         const isSelected = editingStage?.id === st.id;
+                                        const isExpired = Boolean(st.deadline_at && new Date(st.deadline_at).getTime() <= Date.now());
+                                        const isClosed = st.is_active === false || isExpired;
                                         const formCount = st.stage_number === 1 ? fields.length : (st.fields_json ?? []).length;
                                         const visLabel = {
                                             public: 'Umum',
@@ -311,16 +317,27 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                                 className={`group inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-left cursor-pointer transition ${
                                                     isSelected
                                                         ? 'bg-[#144D29] text-white border-[#144D29] shadow-xs'
-                                                        : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-[#144D29]/50 hover:bg-emerald-50/40'
+                                                        : isClosed
+                                                            ? 'bg-rose-50/70 text-slate-700 border-rose-200 hover:border-rose-300'
+                                                            : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-[#144D29]/50 hover:bg-emerald-50/40'
                                                 }`}
                                             >
                                                 <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
-                                                    isSelected ? 'bg-[#BEF264] text-[#0D381E]' : 'bg-emerald-100 text-[#144D29]'
+                                                    isSelected ? 'bg-[#BEF264] text-[#0D381E]' : isClosed ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-[#144D29]'
                                                 }`}>
                                                     0{st.stage_number}
                                                 </span>
                                                 <div className="min-w-0">
-                                                    <p className="text-xs font-bold leading-tight max-w-[200px] truncate">{st.name}</p>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <p className="text-xs font-bold leading-tight max-w-[180px] truncate">{st.name}</p>
+                                                        {isClosed && (
+                                                            <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded ${
+                                                                isSelected ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700'
+                                                            }`}>
+                                                                Ditutup
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <p className={`text-[10px] ${isSelected ? 'text-emerald-100' : 'text-slate-500'}`}>
                                                         {visLabel}{formCount > 0 ? ` · ${formCount} item` : (st.content_html ? ' · Info/Pengumuman' : '')}
                                                     </p>
@@ -401,15 +418,28 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                             </div>
                         ) : (
                             <div className="space-y-5">
-                                {/* Header Tahap Terpilih + Pilihan Mode */}
-                                <div className="max-w-3xl mx-auto rounded-2xl bg-white border border-slate-200 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                                    <div>
-                                        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#144D29]">
-                                            Sedang Mengedit · Tahap 0{editingStage.stage_number}
-                                        </span>
-                                        <h2 className="text-lg font-extrabold text-slate-900">{editingStage.name}</h2>
+                                {/* Header Tahap Terpilih + Tombol Aktif/Tutup + Pilihan Mode */}
+                                <div className="max-w-3xl mx-auto rounded-2xl bg-white border border-slate-200 px-5 py-4 flex flex-col gap-3 shadow-2xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div>
+                                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#144D29]">
+                                                Sedang Mengedit · Tahap 0{editingStage.stage_number}
+                                            </span>
+                                            <h2 className="text-lg font-extrabold text-slate-900">{editingStage.name}</h2>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => router.patch(`/studio/${form.id}/stages/${editingStage.id}/toggle`, {}, { preserveScroll: true })}
+                                            className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                                                editingStage.is_active === false
+                                                    ? 'bg-emerald-50 border-emerald-300 text-[#144D29] hover:bg-emerald-100'
+                                                    : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+                                            }`}
+                                        >
+                                            {editingStage.is_active === false ? 'Aktifkan Kembali Tahap Ini' : 'Nonaktifkan / Tutup Tahap Ini'}
+                                        </button>
                                     </div>
-                                    <div className="flex rounded-xl bg-slate-100 p-1 gap-1 self-start sm:self-auto">
+                                    <div className="flex rounded-xl bg-slate-100 p-1 gap-1 self-start">
                                         <button
                                             type="button"
                                             onClick={() => setStageSubTab('form')}
@@ -426,7 +456,7 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                                 stageSubTab === 'content' ? 'bg-[#144D29] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                                             }`}
                                         >
-                                            Pengumuman, Teks Editor &amp; Akses
+                                            Pengumuman, Teks Editor, Jadwal &amp; Akses
                                         </button>
                                     </div>
                                 </div>
@@ -478,6 +508,39 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                                     onChange={(ev) => setStageEditor({ ...stageEditor, description: ev.target.value })}
                                                     placeholder="Ringkasan singkat tahap..."
                                                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="grid sm:grid-cols-2 gap-3.5 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <div>
+                                                    <p className="text-xs font-bold text-slate-800">Status Tahap Ini</p>
+                                                    <p className="text-[11px] text-slate-500">
+                                                        {editingStage.stage_number === 1
+                                                            ? 'Jika ditutup, pendaftar baru berhenti namun peserta lama tetap bisa melacak & lanjut dengan ID.'
+                                                            : 'Jika ditutup, pengisian formulir tahap ini dikunci.'}
+                                                    </p>
+                                                </div>
+                                                <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={stageEditor.is_active !== false}
+                                                        onChange={(ev) => setStageEditor({ ...stageEditor, is_active: ev.target.checked })}
+                                                        className="w-4 h-4 accent-[#144D29]"
+                                                    />
+                                                    <span>{stageEditor.is_active !== false ? 'Aktif' : 'Ditutup'}</span>
+                                                </label>
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-700 mb-1">
+                                                    Tutup Otomatis per Tanggal &amp; Jam (Opsional)
+                                                </label>
+                                                <input
+                                                    type="datetime-local"
+                                                    value={stageEditor.deadline_at}
+                                                    onChange={(ev) => setStageEditor({ ...stageEditor, deadline_at: ev.target.value })}
+                                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                                                 />
                                             </div>
                                         </div>

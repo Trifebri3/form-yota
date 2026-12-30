@@ -244,9 +244,17 @@ class PublicFormController extends Controller
             ->firstOrFail();
 
         $stagePayload = null;
+        $stageAvailability = ['accepting' => true, 'reason' => null, 'remaining' => null];
         if ($submission->currentStage) {
             $stagePayload = $submission->currentStage->toArray();
             $stagePayload['resources_json'] = $this->filterStageResources($submission->currentStage->resources_json ?? []);
+            if (! $submission->currentStage->isOpen()) {
+                $stageAvailability = [
+                    'accepting' => false,
+                    'reason' => $submission->currentStage->closureReason(),
+                    'remaining' => null,
+                ];
+            }
         }
 
         return Inertia::render('PublicForm', [
@@ -261,7 +269,7 @@ class PublicFormController extends Controller
                 'status' => $submission->status,
                 'access_token' => $submission->access_token,
             ],
-            'availability' => ['accepting' => true, 'reason' => null, 'remaining' => null],
+            'availability' => $stageAvailability,
             'trackLookupUrl' => route('form.track.show', [
                 'submissionCode' => $submission->submission_code,
                 'token' => $submission->access_token,
@@ -275,6 +283,10 @@ class PublicFormController extends Controller
             ->where('access_token', $token)
             ->with(['form', 'currentStage'])
             ->firstOrFail();
+
+        if ($submission->currentStage && ! $submission->currentStage->isOpen()) {
+            return back()->with('flash_error', $submission->currentStage->closureReason() ?? 'Tahap ini sudah ditutup.');
+        }
 
         $validated = $request->validate([
             'answers' => ['required', 'array'],
@@ -349,7 +361,9 @@ class PublicFormController extends Controller
 
             $hasStageFields = $canViewContent && ! empty($stage->fields_json);
             $stageSubmitted = $submission->responses->contains('stage_id', $stage->id);
+            $stageOpen = $stage->isOpen();
             $canFillStageForm = $hasStageFields
+                && $stageOpen
                 && $stage->id === $submission->current_stage_id
                 && ! in_array($submission->status, ['completed', 'rejected'], true);
 
@@ -363,6 +377,8 @@ class PublicFormController extends Controller
                 'content_html' => $canViewContent ? $stage->content_html : null,
                 'resources' => $canViewContent ? $this->filterStageResources($stage->resources_json ?? []) : [],
                 'has_fields' => $hasStageFields,
+                'stage_is_open' => $stageOpen,
+                'stage_closed_reason' => $stageOpen ? null : $stage->closureReason(),
                 'stage_form_submitted' => $stageSubmitted,
                 'stage_form_url' => $canFillStageForm
                     ? route('form.continuation.show', ['submissionCode' => $submission->submission_code, 'token' => $submission->access_token])

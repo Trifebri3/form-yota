@@ -530,6 +530,16 @@ export default function PublicForm({
                                     <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center space-y-2">
                                         <p className="text-base font-bold text-slate-800">Formulir Tidak Menerima Jawaban</p>
                                         <p className="text-xs text-slate-500">{availability.reason}</p>
+                                        {trackLookupUrl && (
+                                            <div className="pt-2">
+                                                <a
+                                                    href={trackLookupUrl}
+                                                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#144D29] hover:bg-[#0D381E] text-white text-xs font-bold transition"
+                                                >
+                                                    Sudah Mendaftar? Lacak &amp; Akses Tahap Lanjutan →
+                                                </a>
+                                            </div>
+                                        )}
                                     </div>
                                 ) : (mode === 'continuation' && fields.length === 0) ? (
                                     <div className="space-y-4">

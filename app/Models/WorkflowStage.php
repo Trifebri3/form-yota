@@ -22,6 +22,7 @@ class WorkflowStage extends Model
         'fields_json',
         'approval_mode',
         'requires_manual_approval',
+        'is_active',
         'deadline_at',
     ];
 
@@ -32,6 +33,7 @@ class WorkflowStage extends Model
             'allowed_emails' => 'array',
             'resources_json' => 'array',
             'requires_manual_approval' => 'boolean',
+            'is_active' => 'boolean',
             'deadline_at' => 'datetime',
         ];
     }
@@ -39,6 +41,32 @@ class WorkflowStage extends Model
     public function workflow(): BelongsTo
     {
         return $this->belongsTo(Workflow::class);
+    }
+
+    public function isOpen(): bool
+    {
+        if ($this->is_active === false) {
+            return false;
+        }
+
+        if ($this->deadline_at !== null && $this->deadline_at->isPast()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function closureReason(): ?string
+    {
+        if ($this->is_active === false) {
+            return "Tahap \"{$this->name}\" telah ditutup oleh penyelenggara.";
+        }
+
+        if ($this->deadline_at !== null && $this->deadline_at->isPast()) {
+            return "Batas waktu pengisian untuk \"{$this->name}\" telah berakhir pada ".$this->deadline_at->translatedFormat('d M Y, H:i').' WIB.';
+        }
+
+        return null;
     }
 
     /**
