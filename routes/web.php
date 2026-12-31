@@ -4,6 +4,24 @@ use App\Http\Controllers\Auth\FormSsoController;
 use App\Http\Controllers\FormStudioController;
 use App\Http\Controllers\PublicFormController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+
+// Fallback handler untuk file di storage/app/public jika symlink public/storage tidak terbaca web server
+Route::get('/storage/{path}', function (string $path) {
+    $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
+    if ($cleanPath === '' || Str::contains($cleanPath, ['..', "\0"])) {
+        abort(404);
+    }
+
+    $publicStorageRoot = realpath(storage_path('app/public'));
+    $targetFile = $publicStorageRoot ? realpath($publicStorageRoot.DIRECTORY_SEPARATOR.$cleanPath) : false;
+
+    if (! $publicStorageRoot || ! $targetFile || ! str_starts_with($targetFile, $publicStorageRoot.DIRECTORY_SEPARATOR) || ! is_file($targetFile)) {
+        abort(404);
+    }
+
+    return response()->file($targetFile);
+})->where('path', '.*')->name('form.storage.fallback');
 
 Route::get('/auth/login', [FormSsoController::class, 'redirect'])->name('form.login');
 Route::get('/auth/callback', [FormSsoController::class, 'callback'])->name('form.callback');
