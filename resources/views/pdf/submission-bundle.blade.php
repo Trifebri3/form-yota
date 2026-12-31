@@ -11,9 +11,10 @@
         .meta table { width: 100%; border-collapse: collapse; }
         .meta td { padding: 3px 6px; font-size: 10px; }
         h2 { font-size: 12px; text-transform: uppercase; color: #144D29; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin: 16px 0 8px; }
-        table.answers { width: 100%; border-collapse: collapse; }
-        table.answers td { border-bottom: 1px solid #e2e8f0; padding: 6px 8px; vertical-align: top; font-size: 10px; }
-        table.answers td.k { width: 38%; color: #475569; font-weight: bold; }
+        table.answers { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        table.answers td { border-bottom: 1px solid #e2e8f0; padding: 6px 8px; vertical-align: top; font-size: 10px; word-wrap: break-word; overflow-wrap: break-word; }
+        table.answers td.k { width: 34%; color: #475569; font-weight: bold; }
+        table.answers a { color: #144D29; text-decoration: underline; word-break: break-all; }
         .img-card { margin: 12px 0; page-break-inside: avoid; border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; }
         .img-card img { max-width: 100%; max-height: 360px; display: block; margin-top: 6px; }
         .footer { margin-top: 20px; font-size: 9px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 8px; }
@@ -53,6 +54,11 @@
                             {{ $v ? 'Disetujui (Ya)' : 'Tidak' }}
                         @elseif(is_array($v))
                             {{ implode(', ', $v) }}
+                        @elseif(is_string($v) && \Illuminate\Support\Str::startsWith(trim($v), ['http://', 'https://', '/storage/']))
+                            @php
+                                $cleanUrl = \Illuminate\Support\Str::startsWith(trim($v), '/storage/') ? url(trim($v)) : trim($v);
+                            @endphp
+                            <a href="{{ $cleanUrl }}">{{ $cleanUrl }}</a>
                         @else
                             {{ $v ?: '—' }}
                         @endif

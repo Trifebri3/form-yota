@@ -766,11 +766,19 @@ class FormStudioController extends Controller
         abort_unless($request->user() !== null, 401);
 
         $bundlePath = $pdfService->generateBundle($submission);
+        $filename = "{$submission->submission_code}-lengkap.pdf";
+        $headers = [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma' => 'no-cache',
+        ];
 
-        return response()->download(
-            $bundlePath,
-            "{$submission->submission_code}-lengkap.pdf",
-            ['Content-Type' => 'application/pdf']
-        );
+        if ($request->boolean('preview')) {
+            return response()->file($bundlePath, array_merge($headers, [
+                'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            ]));
+        }
+
+        return response()->download($bundlePath, $filename, $headers);
     }
 }

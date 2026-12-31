@@ -4,7 +4,7 @@ import FormLayout from '../Layouts/FormLayout';
 import BroadcastEmailPanel from '../Components/BroadcastEmailPanel';
 import GoogleStyleFormBuilder from '../Components/GoogleStyleFormBuilder';
 import RichStageEditor from '../Components/RichStageEditor';
-import { CheckCircle2, Download, ExternalLink, Link2, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
+import { CheckCircle2, Download, ExternalLink, Eye, Link2, Pencil, Plus, RefreshCw, Settings2, Trash2, X } from 'lucide-react';
 
 const fieldTypes = [
     { value: 'short_text', label: 'Short Text (Teks Singkat)' },
@@ -41,6 +41,7 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
     const [fields, setFields] = useState(form.latest_version?.fields_json ?? []);
     const [draft, setDraft] = useState(emptyDraft);
     const [editingIndex, setEditingIndex] = useState(null);
+    const [previewPdf, setPreviewPdf] = useState(null); // { id, code, name, version }
 
     const stageForm = useForm({ name: '', description: '', extra_question: '' });
     const [showAddStage, setShowAddStage] = useState(stages.length === 0);
@@ -818,9 +819,16 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                                             <p className="text-xs text-slate-600 mt-1">
                                                 Tahap Aktif: <strong>{sub.current_stage?.name ?? 'Selesai'}</strong> · Status: <strong className="uppercase">{sub.status}</strong>
                                             </p>
-                                            <div className="flex flex-wrap gap-3 mt-1.5 text-xs font-mono">
-                                                <a href={`/submissions/${sub.id}/pdf-bundle`} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-[#144D29] text-[#BEF264] font-sans font-bold hover:bg-[#0D381E]">
-                                                    Unduh 1 PDF Lengkap (Tergabung)
+                                            <div className="flex flex-wrap gap-2 mt-1.5 text-xs font-mono">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPreviewPdf({ id: sub.id, code: sub.submission_code, name: sub.submitter_name, version: Date.now() })}
+                                                    className="px-2.5 py-1 rounded-lg bg-[#144D29] text-[#BEF264] font-sans font-bold hover:bg-[#0D381E] inline-flex items-center gap-1.5"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5" /> Preview &amp; Generate Ulang PDF
+                                                </button>
+                                                <a href={`/submissions/${sub.id}/pdf-bundle?t=${Date.now()}`} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-[#E8F3EB] text-[#144D29] font-sans font-bold hover:bg-[#d7ebdc] inline-flex items-center gap-1">
+                                                    <Download className="w-3.5 h-3.5" /> Unduh PDF
                                                 </a>
                                                 <a href={`/track/${sub.submission_code}/${sub.access_token}`} target="_blank" rel="noreferrer" className="text-[#144D29] underline font-bold self-center">
                                                     Link Tracking Paket ↗
@@ -1004,6 +1012,52 @@ export default function FormStudio({ form, publicUrl, analytics = {} }) {
                     />
                 )}
             </div>
+
+            {previewPdf && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+                    <div className="w-full max-w-5xl h-[88vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+                        <div className="px-5 py-3.5 bg-[#0D381E] text-white flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-[#BEF264]">
+                                    Preview PDF Bundle · {previewPdf.code}
+                                </div>
+                                <div className="text-sm font-bold">{previewPdf.name}</div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewPdf((prev) => ({ ...prev, version: Date.now() }))}
+                                    className="px-3 py-1.5 rounded-lg bg-[#BEF264] text-[#0D381E] text-xs font-extrabold hover:bg-[#d9f99d] inline-flex items-center gap-1.5"
+                                >
+                                    <RefreshCw className="w-3.5 h-3.5" /> Generate Ulang PDF
+                                </button>
+                                <a
+                                    href={`/submissions/${previewPdf.id}/pdf-bundle?t=${previewPdf.version}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                                >
+                                    <Download className="w-3.5 h-3.5" /> Unduh
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewPdf(null)}
+                                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+                                    aria-label="Tutup preview"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                        <iframe
+                            key={previewPdf.version}
+                            src={`/submissions/${previewPdf.id}/pdf-bundle?preview=1&t=${previewPdf.version}`}
+                            title={`Preview PDF ${previewPdf.code}`}
+                            className="w-full flex-1 bg-slate-100"
+                        />
+                    </div>
+                </div>
+            )}
         </FormLayout>
     );
 }
