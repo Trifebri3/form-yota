@@ -118,5 +118,8 @@ class DatabaseSeeder extends Seeder
 
         $this->call(InternshipAdministrationFormSeeder::class);
         $this->call(VolunteerDisasterResilienceFormSeeder::class);
+        $this->call(DigiServiceRegistrationFormSeeder::class);
+        $this->call(RumaRegistrationFormSeeder::class);
+        $this->call(BioTagRegistrationFormSeeder::class);
     }
 }
